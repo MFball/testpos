@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.19 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.20 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -205,6 +205,17 @@
 
         /* ✅ ver5.9.12 新增：「簡易」頁——麵食圖片化，每款出現左右兩張卡片（可同時點兩種配法），
        卡片下面 A大小／B麵種／C醬料／D數量 四個下拉選單，卡片右下角 E 堂食/外賣 */
+    /* ✅ ver5.9.20：簡易頁最上面改成「目前總金額」大字條（取代原本的操作說明文字），點一下看明細 */
+    .easy-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff8e1; border: 3px solid #ffb300; border-radius: 14px; padding: 10px 16px; margin-bottom: 10px; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+    .easy-total-label { font-weight: 900; font-size: 1.05rem; color: #7a4a00; }
+    .easy-total-label small { display: block; font-size: 0.72rem; font-weight: bold; color: #a67c00; }
+    .easy-total-amt { font-weight: 900; font-size: 2.2rem; color: #d32f2f; line-height: 1.1; }
+    .easy-sum-row { display: flex; gap: 8px; align-items: flex-start; padding: 9px 4px; border-bottom: 1px solid #eee; }
+    .easy-sum-main { flex: 1; min-width: 0; }
+    .easy-sum-name { font-weight: 900; font-size: 1.05rem; }
+    .easy-sum-opt { font-size: 0.8rem; color: #666; margin-top: 2px; }
+    .easy-sum-price { text-align: right; font-weight: 900; white-space: nowrap; }
+    .easy-sum-price small { display: block; color: #888; font-weight: bold; font-size: 0.75rem; }
     .easy-title { font-weight: 900; font-size: 1.05rem; margin-bottom: 10px; }
     /* ✅ ver5.9.16：簡易頁的顏色／文字大小／間距，全部改成吃 CSS 變數（--easy-*），
        由主理員後台「⚡ 簡易設定」分頁設定（沒設定時用括號裡的預設值，跟以前一樣） */
@@ -281,6 +292,7 @@
         #cart-summary-mini { font-size: 0.85rem; }
     }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 <div id="added-toast"></div>
@@ -300,7 +312,7 @@
         <button class="icon-btn" title="預覽列印" onclick="handlePrintPreview()">🔍</button>
         <button class="icon-btn" id="menu-reload-btn" title="重新載入菜單（主理員改完菜單後按這個）" onclick="reloadMenuFromCloud()">🔄</button>
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
-        <span id="version-tag">v5.9.19</span>
+        <span id="version-tag">v5.9.20</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -322,6 +334,33 @@
     </div>
 
     <!-- ✅ ver5.9.12：簡易頁專用的自訂數量視窗 + 底部「清空／列印」列（切到簡易頁時取代平常的購物車列） -->
+    <div id="easy-sum-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasySummary()">
+        <div style="background:#fff; border-radius:16px; padding:16px; width:min(94vw,480px); max-height:88vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
+            <div id="easy-sum-title" style="font-weight:900; font-size:1.2rem; margin-bottom:6px;">訂單明細</div>
+            <div id="easy-sum-list" style="overflow-y:auto; flex:1; min-height:60px;"></div>
+            <div id="easy-sum-total" style="display:flex; justify-content:space-between; align-items:center; font-weight:900; font-size:1.5rem; padding:10px 4px 4px; color:#d32f2f;"></div>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+                <button class="bb-btn" style="background:#78909c; flex:1;" onclick="closeEasySummary()">⬅️ 返回簡易</button>
+                <button class="bb-btn" style="background:#00796b; flex:1.3;" onclick="easyPayNowPrint()">💳 PayNow列印</button>
+                <button class="bb-btn" style="background:#ef6c00; flex:1.2;" onclick="easyKitchenOnly()">👨‍🍳 列印廚房單</button>
+            </div>
+        </div>
+    </div>
+    <div id="easy-paynow-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:3100; align-items:center; justify-content:center;" onclick="closePayNowQr()">
+        <div style="background:#fff; border-radius:18px; padding:20px; width:min(88vw,340px); text-align:center;" onclick="event.stopPropagation()">
+            <div style="font-weight:900; font-size:1.2rem;">📱 PayNow 掃碼付款</div>
+            <div id="easy-paynow-amt" style="font-weight:900; font-size:2.4rem; color:#d32f2f; margin:6px 0;"></div>
+            <div id="easy-paynow-qr" style="display:flex; justify-content:center; min-height:200px; align-items:center;"></div>
+            <div id="easy-paynow-ref" style="font-size:0.8rem; color:#888; margin-top:6px;"></div>
+            <div id="easy-paynow-setup" style="display:none; margin-top:10px; text-align:left;">
+                <div style="font-size:0.85rem; color:#c62828; font-weight:bold; margin-bottom:6px;">⚠️ 這台裝置還沒設定 PayNow 的 UEN，QR 碼不能收款。請輸入店家登記 PayNow 的 UEN（只需要輸入一次，會記在這台裝置上）：</div>
+                <input id="easy-paynow-uen" type="text" autocapitalize="characters" placeholder="例如 201234567A" style="width:100%; box-sizing:border-box; font-size:1.2rem; padding:10px; border:2px solid #ddd; border-radius:10px; text-transform:uppercase;">
+                <button class="bb-btn" style="background:var(--primary); width:100%; margin-top:8px; flex:none;" onclick="savePayNowUen()">💾 儲存並產生 QR</button>
+            </div>
+            <div id="easy-paynow-uenline" style="font-size:0.72rem; color:#aaa; margin-top:6px;"></div>
+            <div style="font-size:0.78rem; color:#999; margin-top:8px;">點空白處關閉</div>
+        </div>
+    </div>
     <div id="easy-noodle-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasyNoodle()">
         <div style="background:#fff; border-radius:16px; padding:16px; width:min(92vw,420px); max-height:82vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
             <div id="easy-noodle-title" style="font-weight:900; font-size:1.15rem; margin-bottom:10px;">麵種</div>
@@ -903,30 +942,31 @@
        完全是照 userLang 走的，全部維持原樣不動），簡體只是多一層「畫面顯示」的後製轉換，
        不會影響收據列印或送到雲端的訂單摘要文字（那些永遠還是繁體或英文，不會印出簡體字）。 */
     const T2S_MAP = {
-        '並':'并','乾':'干','亂':'乱','佇':'伫','來':'来','個':'个','們':'们','側':'侧','備':'备','傳':'传','價':'价','優':'优','兒':'儿',
-        '內':'内','兩':'两','別':'别','刪':'删','則':'则','剛':'刚','動':'动','務':'务','勢':'势','區':'区','員':'员','問':'问','啟':'启',
-        '單':'单','嗎':'吗','嘆':'叹','嘗':'尝','噴':'喷','圓':'圆','圖':'图','執':'执','報':'报','場':'场','塊':'块','墊':'垫','壓':'压',
-        '壞':'坏','實':'实','寫':'写','寬':'宽','寶':'宝','將':'将','專':'专','尋':'寻','對':'对','導':'导','層':'层','屬':'属','帳':'帐',
-        '帶':'带','幫':'帮','幾':'几','庫':'库','廚':'厨','張':'张','強':'强','彈':'弹','後':'后','徑':'径','從':'从','復':'复','態':'态',
-        '應':'应','捲':'卷','掃':'扫','換':'换','搶':'抢','擇':'择','擊':'击','擋':'挡','據':'据','擠':'挤','擴':'扩','擾':'扰','攔':'拦',
-        '攤':'摊','敗':'败','數':'数','斷':'断','於':'于','時':'时','暢':'畅','暫':'暂','書':'书','會':'会','東':'东','條':'条','極':'极',
-        '構':'构','標':'标','樣':'样','機':'机','檔':'档','檢':'检','檯':'台','檻':'槛','櫃':'柜','欄':'栏','權':'权','歷':'历','歸':'归',
-        '氣':'气','決':'决','沒':'没','況':'况','淺':'浅','減':'减','測':'测','湯':'汤','準':'准','滿':'满','瀏':'浏','為':'为','無':'无',
-        '煩':'烦','熱':'热','燈':'灯','狀':'状','獨':'独','現':'现','環':'环','產':'产','畫':'画','異':'异','當':'当','疊':'叠','發':'发',
-        '監':'监','確':'确','碼':'码','種':'种','稱':'称','積':'积','穩':'稳','筆':'笔','節':'节','範':'范','簡':'简','籤':'签','紀':'纪',
-        '紅':'红','純':'纯','紙':'纸','級':'级','細':'细','組':'组','結':'结','給':'给','統':'统','經':'经','維':'维','網':'网','線':'线',
-        '編':'编','縮':'缩','總':'总','繪':'绘','繼':'继','續':'续','義':'义','聯':'联','聽':'听','腸':'肠','與':'与','舊':'旧','萬':'万',
-        '著':'着','蓋':'盖','蔥':'葱','薦':'荐','藍':'蓝','處':'处','號':'号','蝦':'虾','螢':'萤','補':'补','裝':'装','裡':'里','製':'制',
-        '複':'复','見':'见','規':'规','視':'视','覺':'觉','覽':'览','觀':'观','觸':'触','訂':'订','計':'计','訊':'讯','記':'记','設':'设',
-        '許':'许','詞':'词','詢':'询','試':'试','話':'话','該':'该','詳':'详','認':'认','語':'语','誤':'误','說':'说','調':'调','請':'请',
-        '論':'论','證':'证','識':'识','譯':'译','護':'护','讀':'读','變':'变','讓':'让','豬':'猪','貨':'货','販':'贩','買':'买','費':'费',
-        '資':'资','賣':'卖','賦':'赋','賴':'赖','購':'购','蹤':'踪','車':'车','軌':'轨','軟':'软','較':'较','載':'载','輪':'轮','輯':'辑',
-        '輸':'输','轉':'转','辦':'办','這':'这','連':'连','進':'进','運':'运','過':'过','遞':'递','遠':'远','適':'适','選':'选','遺':'遗',
-        '還':'还','邊':'边','邏':'逻','醬':'酱','釣':'钓','鈕':'钮','鈴':'铃','銀':'银','銷':'销','錄':'录','錢':'钱','錯':'错','鍵':'键',
-        '鎖':'锁','鐘':'钟','長':'长','門':'门','閉':'闭','開':'开','間':'间','關':'关','陣':'阵','際':'际','隨':'随','險':'险','隱':'隐',
-        '隻':'只','雙':'双','雞':'鸡','離':'离','雲':'云','靜':'静','響':'响','頁':'页','頂':'顶','項':'项','順':'顺','須':'须','預':'预',
-        '頭':'头','顆':'颗','題':'题','額':'额','顏':'颜','類':'类','顧':'顾','顯':'显','風':'风','餃':'饺','餅':'饼','餘':'余','饋':'馈',
-        '馬':'马','驗':'验','驚':'惊','驟':'骤','體':'体','魚':'鱼','鴛':'鸳','鴦':'鸯','麵':'面','麼':'么','黃':'黄','點':'点','齊':'齐',
+        '並':'并','乾':'干','亂':'乱','佇':'伫','來':'来','個':'个','們':'们','側':'侧','備':'备','傳':'传','價':'价','優':'优','儲':'储',
+        '兒':'儿','內':'内','兩':'两','別':'别','刪':'删','則':'则','剛':'刚','動':'动','務':'务','勢':'势','區':'区','員':'员','問':'问',
+        '啟':'启','單':'单','嗎':'吗','嘆':'叹','嘗':'尝','噴':'喷','圓':'圆','圖':'图','執':'执','報':'报','場':'场','塊':'块','墊':'垫',
+        '壓':'压','壞':'坏','實':'实','寫':'写','寬':'宽','寶':'宝','將':'将','專':'专','尋':'寻','對':'对','導':'导','層':'层','屬':'属',
+        '帳':'帐','帶':'带','幫':'帮','幾':'几','庫':'库','廚':'厨','張':'张','強':'强','彈':'弹','後':'后','徑':'径','從':'从','復':'复',
+        '態':'态','應':'应','捲':'卷','掃':'扫','換':'换','搶':'抢','擇':'择','擊':'击','擋':'挡','據':'据','擠':'挤','擴':'扩','擾':'扰',
+        '攔':'拦','攤':'摊','敗':'败','數':'数','斷':'断','於':'于','時':'时','暢':'畅','暫':'暂','書':'书','會':'会','東':'东','條':'条',
+        '極':'极','構':'构','標':'标','樣':'样','機':'机','檔':'档','檢':'检','檯':'台','檻':'槛','櫃':'柜','欄':'栏','權':'权','歷':'历',
+        '歸':'归','氣':'气','決':'决','沒':'没','況':'况','淺':'浅','減':'减','測':'测','湯':'汤','準':'准','滿':'满','瀏':'浏','為':'为',
+        '無':'无','煩':'烦','熱':'热','燈':'灯','狀':'状','獨':'独','現':'现','環':'环','產':'产','畫':'画','異':'异','當':'当','疊':'叠',
+        '發':'发','監':'监','確':'确','碼':'码','種':'种','稱':'称','積':'积','穩':'稳','筆':'笔','節':'节','範':'范','簡':'简','籤':'签',
+        '紀':'纪','紅':'红','純':'纯','紙':'纸','級':'级','細':'细','組':'组','結':'结','給':'给','統':'统','經':'经','維':'维','網':'网',
+        '線':'线','編':'编','縮':'缩','總':'总','繪':'绘','繼':'继','續':'续','義':'义','聯':'联','聽':'听','腸':'肠','與':'与','舊':'旧',
+        '萬':'万','著':'着','蓋':'盖','蔥':'葱','薦':'荐','藍':'蓝','處':'处','號':'号','蝦':'虾','螢':'萤','補':'补','裝':'装','裡':'里',
+        '製':'制','複':'复','見':'见','規':'规','視':'视','覺':'觉','覽':'览','觀':'观','觸':'触','訂':'订','計':'计','訊':'讯','記':'记',
+        '設':'设','許':'许','詞':'词','詢':'询','試':'试','話':'话','該':'该','詳':'详','認':'认','語':'语','誤':'误','說':'说','調':'调',
+        '請':'请','論':'论','證':'证','識':'识','譯':'译','護':'护','讀':'读','變':'变','讓':'让','豬':'猪','貨':'货','販':'贩','買':'买',
+        '費':'费','資':'资','賣':'卖','賦':'赋','賴':'赖','購':'购','蹤':'踪','車':'车','軌':'轨','軟':'软','較':'较','載':'载','輪':'轮',
+        '輯':'辑','輸':'输','轉':'转','辦':'办','這':'这','連':'连','進':'进','運':'运','過':'过','遞':'递','遠':'远','適':'适','選':'选',
+        '遺':'遗','還':'还','邊':'边','邏':'逻','醬':'酱','釣':'钓','鈕':'钮','鈴':'铃','銀':'银','銷':'销','錄':'录','錢':'钱','錯':'错',
+        '鍵':'键','鎖':'锁','鐘':'钟','長':'长','門':'门','閉':'闭','開':'开','間':'间','關':'关','陣':'阵','際':'际','隨':'随','險':'险',
+        '隱':'隐','隻':'只','雙':'双','雞':'鸡','離':'离','雲':'云','靜':'静','響':'响','頁':'页','頂':'顶','項':'项','順':'顺','須':'须',
+        '預':'预','頭':'头','顆':'颗','題':'题','額':'额','顏':'颜','類':'类','顧':'顾','顯':'显','風':'风','餃':'饺','餅':'饼','餘':'余',
+        '饋':'馈','馬':'马','驗':'验','驚':'惊','驟':'骤','體':'体','魚':'鱼','鴛':'鸳','鴦':'鸯','麵':'面','麼':'么','黃':'黄','點':'点',
+        '齊':'齐',
     };
     function toSimplified(str) {
         return String(str).replace(/[\u4e00-\u9fff]/g, ch => T2S_MAP[ch] || ch);
@@ -2887,7 +2927,7 @@
             body += easyGroupHtml(it);
         });
         document.getElementById('panel').innerHTML =
-            `<div class="easy-title">⚡ ${zh ? '點圖片＝加 1 份（再點再加）；點左上角「X 數字」＝減 1；大小、堂食/外賣＝按一下就切換。橘色鈕＝廚房單（不印金額）' : 'Tap a photo = +1 (tap again for more); tap the "X n" badge = −1; size and dine-in/takeaway toggle with one tap. Orange = kitchen ticket (no prices)'}</div>${body}`;
+            `<div class="easy-total" id="easy-total" onclick="openEasySummary()"><div class="easy-total-label">💰 ${zh ? '目前總金額' : 'Total'}<small>${zh ? '點一下看明細／PayNow' : 'Tap for details / PayNow'}</small></div><div class="easy-total-amt" id="easy-total-amt">$0.00</div></div>${body}`;
         updateEasyBar();
     }
     function easyAddCard(key, cat) {
@@ -2923,6 +2963,80 @@
         if (b) { b.innerText = getItemName(c.size); b.classList.toggle('on', c.size === '大的'); }
         easyRefreshCard(i);
     }
+    /* ═══════════════ ✅ ver5.9.20：總金額明細視窗 + PayNow QR ═══════════════
+       點簡易頁最上面的「目前總金額」→ 跳出明細（目前已選的所有項目），下面三顆按鈕：
+       ⬅️ 返回簡易｜💳 PayNow列印（列印廚房單，同時跳出這張單總金額的 PayNow QR，客人掃碼付款）｜👨‍🍳 列印廚房單（只印廚房單）。 */
+    function easyItemLine(it) { return (it.price + (it.isTakeaway ? 0.30 : 0)) * it.qty; }
+    function openEasySummary() {
+        const items = buildEasyItems(), zh = userLang === 'zh';
+        const totals = getCartTotals(items);
+        document.getElementById('easy-sum-title').innerText = zh ? '🧾 訂單明細' : '🧾 Order details';
+        document.getElementById('easy-sum-list').innerHTML = items.length === 0
+            ? `<div style="color:#999; padding:20px 4px; text-align:center;">${zh ? '還沒有選擇任何項目（點圖片加份數）' : 'Nothing selected yet (tap a photo to add)'}</div>`
+            : items.map(it => {
+                const opts = [];
+                if (it.category !== '湯') { opts.push(getItemName(it.noodleKey)); opts.push(it.sauceKeys.map(k => getItemName(k)).join('+')); }
+                const adds = Object.keys(it.additionKeys || {});
+                if (adds.length) opts.push((zh ? '加：' : '+') + adds.map(k => getItemName(k)).join(zh ? '、' : ', '));
+                return `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name">${getItemName(it.mainKey)}（${getItemName(it.sizeKey)}）${it.isTakeaway ? ' 🥡' : ' 🍽'}</div><div class="easy-sum-opt">${opts.join(' · ')}</div></div><div class="easy-sum-price">×${it.qty}<small>$${easyItemLine(it).toFixed(2)}</small></div></div>`;
+            }).join('') + (totals.discount > 0 ? `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name" style="color:#e65100;">🎉 ${zh ? '活動優惠' : 'Promotion'}</div></div><div class="easy-sum-price" style="color:#e65100;">-$${totals.discount.toFixed(2)}</div></div>` : '');
+        document.getElementById('easy-sum-total').innerHTML = `<span>${zh ? '總金額' : 'Total'}</span><span>$${(items.length ? totals.final : 0).toFixed(2)}</span>`;
+        document.getElementById('easy-sum-modal').style.display = 'flex';
+    }
+    function closeEasySummary() { document.getElementById('easy-sum-modal').style.display = 'none'; }
+    function easyKitchenOnly() { closeEasySummary(); easyPrint(false); }
+    function easyPayNowPrint() { closeEasySummary(); easyPrint(false, { payNow: true }); }
+
+    /* PayNow QR（SGQR / EMVCo 標準）——跟顧客點餐 App 用的是同一套產生方式 */
+    const PAYNOW_UEN_PLACEHOLDER = 'REPLACE_WITH_YOUR_UEN';
+    const PAYNOW_UEN_KEY = 'million_paynow_uen';          // 在這台裝置上輸入過的 UEN（只要輸入一次）
+    const PAYNOW_UEN = PAYNOW_UEN_PLACEHOLDER;            // 想直接寫死在程式裡的話，把這裡換成你的 UEN
+    const PAYNOW_MERCHANT_NAME = 'Million FishBall Noodle';
+    let paynowLast = { amount: 0, ref: '' };
+    function paynowCrc16(str) {
+        let crc = 0xFFFF;
+        for (let i = 0; i < str.length; i++) {
+            crc ^= (str.charCodeAt(i) << 8);
+            for (let j = 0; j < 8; j++) { crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1); crc &= 0xFFFF; }
+        }
+        return crc.toString(16).toUpperCase().padStart(4, '0');
+    }
+    function paynowTlv(id, value) { return `${id}${String(value.length).padStart(2, '0')}${value}`; }
+    function getPayNowUen() { return localStorage.getItem(PAYNOW_UEN_KEY) || PAYNOW_UEN; }
+    function buildPayNowQrString(amount, reference) {
+        const merchantInfo = paynowTlv('00', 'SG.PAYNOW') + paynowTlv('01', '2') + paynowTlv('02', getPayNowUen()) + paynowTlv('03', '0');
+        let payload = paynowTlv('00', '01') + paynowTlv('01', '12') + paynowTlv('26', merchantInfo) + paynowTlv('52', '0000') + paynowTlv('53', '702')
+            + paynowTlv('54', Number(amount).toFixed(2)) + paynowTlv('58', 'SG') + paynowTlv('59', PAYNOW_MERCHANT_NAME.substring(0, 25)) + paynowTlv('60', 'Singapore')
+            + paynowTlv('62', paynowTlv('01', String(reference).substring(0, 25)));
+        payload += '6304';
+        return payload + paynowCrc16(payload);
+    }
+    function showPayNowQr(amount, ref) {
+        paynowLast = { amount, ref: String(ref) };
+        document.getElementById('easy-paynow-amt').innerText = '$' + Number(amount).toFixed(2);
+        document.getElementById('easy-paynow-ref').innerText = (userLang === 'zh' ? '訂單編號：' : 'Order No: ') + ref;
+        const box = document.getElementById('easy-paynow-qr'), setup = document.getElementById('easy-paynow-setup'), uenLine = document.getElementById('easy-paynow-uenline');
+        box.innerHTML = '';
+        const uen = getPayNowUen();
+        if (uen === PAYNOW_UEN_PLACEHOLDER) {            // 還沒設定 UEN：不產生 QR（假的 UEN 掃了收不到錢），先請店員輸入
+            setup.style.display = 'block'; uenLine.innerText = '';
+        } else {
+            setup.style.display = 'none';
+            uenLine.innerHTML = 'UEN: ' + uen + ' · <span style="text-decoration:underline; cursor:pointer;" onclick="resetPayNowUen()">更改</span>';
+            if (typeof QRCode === 'undefined') { box.innerHTML = '<div style="color:#c62828; font-weight:bold;">⚠️ QR 產生元件沒有載入（請確認網路連線後重新整理頁面）</div>'; }
+            else new QRCode(box, { text: buildPayNowQrString(amount, ref), width: 220, height: 220, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+        }
+        document.getElementById('easy-paynow-modal').style.display = 'flex';
+    }
+    function savePayNowUen() {
+        const v = (document.getElementById('easy-paynow-uen').value || '').trim().toUpperCase();
+        if (!/^[0-9A-Z]{9,10}$/.test(v)) { alert(userLang === 'zh' ? 'UEN 格式不對（通常是 9～10 個英數字，例如 201234567A）' : 'Invalid UEN (usually 9–10 letters/digits, e.g. 201234567A)'); return; }
+        localStorage.setItem(PAYNOW_UEN_KEY, v);
+        showPayNowQr(paynowLast.amount, paynowLast.ref);
+    }
+    function resetPayNowUen() { localStorage.removeItem(PAYNOW_UEN_KEY); showPayNowQr(paynowLast.amount, paynowLast.ref); }
+    function closePayNowQr() { document.getElementById('easy-paynow-modal').style.display = 'none'; }
+
     /* ✅ ver5.9.19：麵種改成「自己的彈出清單」——iPad/iPhone 內建的下拉選單，選項的底色不能改（全部都是白色），
        所以麵種改成一顆按鈕，按下去跳出我們自己畫的清單，每一種麵用後台設定的顏色（單色或左右兩色）顯示，
        點一下就選好並關閉。沒設定顏色的麵，用共用的「麵種底色」。 */
@@ -3015,6 +3129,8 @@
         if (!btn || !kb) return;
         const items = buildEasyItems();
         const zh = userLang === 'zh';
+        const amtEl = document.getElementById('easy-total-amt');
+        if (amtEl) amtEl.innerText = '$' + (items.length ? getCartTotals(items).final : 0).toFixed(2);   // ✅ ver5.9.20：頂部總金額條
         if (items.length === 0) {
             btn.innerText = zh ? '🧾 列印（含金額）' : '🧾 Print (with prices)';
             kb.innerText = zh ? '👨‍🍳 廚房單（不含金額）' : '👨‍🍳 Kitchen (no prices)';
@@ -3032,7 +3148,7 @@
     }
     /* withPrice=true：一般收據（含每個品項金額＋TOTAL）；withPrice=false：廚房單，完全不印金額。
        兩種都是同一份訂單、同一個流水號，只差在有沒有印金額（歷史紀錄會記住 hidePrice，重印時也會維持不印金額）。 */
-    async function easyPrint(withPrice) {
+    async function easyPrint(withPrice, opts) {
         if (easyBusy) return;
         const items = buildEasyItems();
         if (items.length === 0) { alert(userLang === 'zh' ? '請先點圖片選擇想要的餐點' : 'Tap a photo to choose something first'); return; }
@@ -3046,6 +3162,7 @@
         let success = false;
         try {
             const orderInfo = await getNextOrderNo();
+            if (opts && opts.payNow && totals.final > 0) showPayNowQr(totals.final, orderInfo.no);   // ✅ ver5.9.20：廚房單列印的同時，馬上跳出這張單總金額的 PayNow QR
             const savedMethod = localStorage.getItem(PRINT_METHOD_KEY);
             const lang = printLangSetting;
             const orderData = getOrderData();
