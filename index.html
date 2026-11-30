@@ -2990,7 +2990,7 @@
     /* PayNow QR（SGQR / EMVCo 標準）——跟顧客點餐 App 用的是同一套產生方式 */
     const PAYNOW_UEN_PLACEHOLDER = 'REPLACE_WITH_YOUR_UEN';
     const PAYNOW_UEN_KEY = 'million_paynow_uen';          // 在這台裝置上輸入過的 UEN（只要輸入一次）
-    const PAYNOW_UEN = 53495345W;            // 想直接寫死在程式裡的話，把這裡換成你的 UEN
+    const PAYNOW_UEN = PAYNOW_UEN_PLACEHOLDER;            // 想直接寫死在程式裡的話，把這裡換成你的 UEN
     const PAYNOW_MERCHANT_NAME = 'Million FishBall Noodle';
     let paynowLast = { amount: 0, ref: '' };
     function paynowCrc16(str) {
