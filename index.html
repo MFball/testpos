@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.20 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.21 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -206,10 +206,20 @@
         /* ✅ ver5.9.12 新增：「簡易」頁——麵食圖片化，每款出現左右兩張卡片（可同時點兩種配法），
        卡片下面 A大小／B麵種／C醬料／D數量 四個下拉選單，卡片右下角 E 堂食/外賣 */
     /* ✅ ver5.9.20：簡易頁最上面改成「目前總金額」大字條（取代原本的操作說明文字），點一下看明細 */
-    .easy-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff8e1; border: 3px solid #ffb300; border-radius: 14px; padding: 10px 16px; margin-bottom: 10px; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+    .easy-bb { font-size: 0.85rem; padding: 9px 2px; line-height: 1.25; }
+    .easy-bb small { font-size: 0.66rem; font-weight: bold; opacity: 0.9; }
+    .easy-total { position: sticky; top: 0; z-index: 30; box-shadow: 0 3px 10px rgba(0,0,0,0.18); display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff8e1; border: 3px solid #ffb300; border-radius: 14px; padding: 10px 16px; margin-bottom: 10px; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
     .easy-total-label { font-weight: 900; font-size: 1.05rem; color: #7a4a00; }
     .easy-total-label small { display: block; font-size: 0.72rem; font-weight: bold; color: #a67c00; }
     .easy-total-amt { font-weight: 900; font-size: 2.2rem; color: #d32f2f; line-height: 1.1; }
+    .calc-display { text-align: right; font-size: 2.2rem; font-weight: 900; padding: 10px 12px; background: #f3f3f3; border-radius: 12px; min-height: 52px; overflow-x: auto; white-space: nowrap; }
+    .calc-preview { text-align: right; color: #888; font-weight: bold; min-height: 22px; padding: 2px 12px 8px; }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .calc-btn { height: 58px; border: none; border-radius: 14px; background: #eceff1; font-size: 1.5rem; font-weight: 900; color: #222; touch-action: manipulation; }
+    .calc-op { background: #ffe0b2; color: #e65100; }
+    .calc-fn { background: #cfd8dc; }
+    .calc-eq { background: var(--primary); color: #fff; grid-row: span 2; height: auto; }
+    .calc-zero { grid-column: span 2; }
     .easy-sum-row { display: flex; gap: 8px; align-items: flex-start; padding: 9px 4px; border-bottom: 1px solid #eee; }
     .easy-sum-main { flex: 1; min-width: 0; }
     .easy-sum-name { font-weight: 900; font-size: 1.05rem; }
@@ -312,7 +322,9 @@
         <button class="icon-btn" title="預覽列印" onclick="handlePrintPreview()">🔍</button>
         <button class="icon-btn" id="menu-reload-btn" title="重新載入菜單（主理員改完菜單後按這個）" onclick="reloadMenuFromCloud()">🔄</button>
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
-        <span id="version-tag">v5.9.20</span>
+        <!-- ✅ ver5.9.21 新增：簡易計數機 -->
+        <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
+        <span id="version-tag">v5.9.21</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -334,6 +346,33 @@
     </div>
 
     <!-- ✅ ver5.9.12：簡易頁專用的自訂數量視窗 + 底部「清空／列印」列（切到簡易頁時取代平常的購物車列） -->
+    <div id="calc-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3200; align-items:center; justify-content:center;" onclick="closeCalc()">
+        <div style="background:#fff; border-radius:18px; padding:14px; width:min(92vw,340px);" onclick="event.stopPropagation()">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><div style="font-weight:900;">🧮 計數機</div><div style="font-size:0.75rem; color:#999;">點空白處關閉</div></div>
+            <div id="calc-display" class="calc-display">0</div>
+            <div id="calc-preview" class="calc-preview"></div>
+            <div class="calc-grid">
+                <button class="calc-btn calc-fn" data-k="C" onclick="calcPress(this.dataset.k)">C</button>
+                <button class="calc-btn calc-fn" data-k="⌫" onclick="calcPress(this.dataset.k)">⌫</button>
+                <button class="calc-btn calc-op" data-k="÷" onclick="calcPress(this.dataset.k)">÷</button>
+                <button class="calc-btn calc-op" data-k="×" onclick="calcPress(this.dataset.k)">×</button>
+                <button class="calc-btn" data-k="7" onclick="calcPress(this.dataset.k)">7</button>
+                <button class="calc-btn" data-k="8" onclick="calcPress(this.dataset.k)">8</button>
+                <button class="calc-btn" data-k="9" onclick="calcPress(this.dataset.k)">9</button>
+                <button class="calc-btn calc-op" data-k="-" onclick="calcPress(this.dataset.k)">−</button>
+                <button class="calc-btn" data-k="4" onclick="calcPress(this.dataset.k)">4</button>
+                <button class="calc-btn" data-k="5" onclick="calcPress(this.dataset.k)">5</button>
+                <button class="calc-btn" data-k="6" onclick="calcPress(this.dataset.k)">6</button>
+                <button class="calc-btn calc-op" data-k="+" onclick="calcPress(this.dataset.k)">+</button>
+                <button class="calc-btn" data-k="1" onclick="calcPress(this.dataset.k)">1</button>
+                <button class="calc-btn" data-k="2" onclick="calcPress(this.dataset.k)">2</button>
+                <button class="calc-btn" data-k="3" onclick="calcPress(this.dataset.k)">3</button>
+                <button class="calc-btn calc-eq" data-k="=" onclick="calcPress(this.dataset.k)">=</button>
+                <button class="calc-btn calc-zero" data-k="0" onclick="calcPress(this.dataset.k)">0</button>
+                <button class="calc-btn" data-k="." onclick="calcPress(this.dataset.k)">.</button>
+            </div>
+        </div>
+    </div>
     <div id="easy-sum-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasySummary()">
         <div style="background:#fff; border-radius:16px; padding:16px; width:min(94vw,480px); max-height:88vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
             <div id="easy-sum-title" style="font-weight:900; font-size:1.2rem; margin-bottom:6px;">訂單明細</div>
@@ -375,10 +414,12 @@
         </div>
     </div>
     <div id="easybar">
-        <button class="bb-btn" style="background:var(--price-tag); flex:0.7;" onclick="easyClear()">❌ 清空</button>
-        <button class="bb-btn" id="easy-print-btn" style="background:var(--primary); flex:1.5; font-size:0.85rem;" onclick="easyPrint(true)">🧾 列印（含金額）</button>
+        <button class="bb-btn easy-bb" style="background:var(--price-tag); flex:0.8;" onclick="easyClear()">❌ 清空<br><small>回到最上面</small></button>
+        <!-- ✅ ver5.9.21：清空和列印中間新增「PayNow」＝列印廚房單＋跳出這張單總金額的 PayNow QR -->
+        <button class="bb-btn easy-bb" id="easy-paynow-btn" style="background:#00796b; flex:1.1;" onclick="easyPrint(false,{payNow:true})">💳 PayNow</button>
+        <button class="bb-btn easy-bb" id="easy-print-btn" style="background:var(--primary); flex:1.1;" onclick="easyPrint(true)">🧾 列印</button>
         <!-- ✅ ver5.9.13：最右邊＝廚房單（不印任何金額） -->
-        <button class="bb-btn" id="easy-kitchen-btn" style="background:#ef6c00; flex:1.3; font-size:0.85rem;" onclick="easyPrint(false)">👨‍🍳 廚房單（不含金額）</button>
+        <button class="bb-btn easy-bb" id="easy-kitchen-btn" style="background:#ef6c00; flex:1.1;" onclick="easyPrint(false)">👨‍🍳 廚房單</button>
     </div>
 
     <div id="bottombar">
@@ -943,30 +984,30 @@
        不會影響收據列印或送到雲端的訂單摘要文字（那些永遠還是繁體或英文，不會印出簡體字）。 */
     const T2S_MAP = {
         '並':'并','乾':'干','亂':'乱','佇':'伫','來':'来','個':'个','們':'们','側':'侧','備':'备','傳':'传','價':'价','優':'优','儲':'储',
-        '兒':'儿','內':'内','兩':'两','別':'别','刪':'删','則':'则','剛':'刚','動':'动','務':'务','勢':'势','區':'区','員':'员','問':'问',
-        '啟':'启','單':'单','嗎':'吗','嘆':'叹','嘗':'尝','噴':'喷','圓':'圆','圖':'图','執':'执','報':'报','場':'场','塊':'块','墊':'垫',
-        '壓':'压','壞':'坏','實':'实','寫':'写','寬':'宽','寶':'宝','將':'将','專':'专','尋':'寻','對':'对','導':'导','層':'层','屬':'属',
-        '帳':'帐','帶':'带','幫':'帮','幾':'几','庫':'库','廚':'厨','張':'张','強':'强','彈':'弹','後':'后','徑':'径','從':'从','復':'复',
-        '態':'态','應':'应','捲':'卷','掃':'扫','換':'换','搶':'抢','擇':'择','擊':'击','擋':'挡','據':'据','擠':'挤','擴':'扩','擾':'扰',
-        '攔':'拦','攤':'摊','敗':'败','數':'数','斷':'断','於':'于','時':'时','暢':'畅','暫':'暂','書':'书','會':'会','東':'东','條':'条',
-        '極':'极','構':'构','標':'标','樣':'样','機':'机','檔':'档','檢':'检','檯':'台','檻':'槛','櫃':'柜','欄':'栏','權':'权','歷':'历',
-        '歸':'归','氣':'气','決':'决','沒':'没','況':'况','淺':'浅','減':'减','測':'测','湯':'汤','準':'准','滿':'满','瀏':'浏','為':'为',
-        '無':'无','煩':'烦','熱':'热','燈':'灯','狀':'状','獨':'独','現':'现','環':'环','產':'产','畫':'画','異':'异','當':'当','疊':'叠',
-        '發':'发','監':'监','確':'确','碼':'码','種':'种','稱':'称','積':'积','穩':'稳','筆':'笔','節':'节','範':'范','簡':'简','籤':'签',
-        '紀':'纪','紅':'红','純':'纯','紙':'纸','級':'级','細':'细','組':'组','結':'结','給':'给','統':'统','經':'经','維':'维','網':'网',
-        '線':'线','編':'编','縮':'缩','總':'总','繪':'绘','繼':'继','續':'续','義':'义','聯':'联','聽':'听','腸':'肠','與':'与','舊':'旧',
-        '萬':'万','著':'着','蓋':'盖','蔥':'葱','薦':'荐','藍':'蓝','處':'处','號':'号','蝦':'虾','螢':'萤','補':'补','裝':'装','裡':'里',
-        '製':'制','複':'复','見':'见','規':'规','視':'视','覺':'觉','覽':'览','觀':'观','觸':'触','訂':'订','計':'计','訊':'讯','記':'记',
-        '設':'设','許':'许','詞':'词','詢':'询','試':'试','話':'话','該':'该','詳':'详','認':'认','語':'语','誤':'误','說':'说','調':'调',
-        '請':'请','論':'论','證':'证','識':'识','譯':'译','護':'护','讀':'读','變':'变','讓':'让','豬':'猪','貨':'货','販':'贩','買':'买',
-        '費':'费','資':'资','賣':'卖','賦':'赋','賴':'赖','購':'购','蹤':'踪','車':'车','軌':'轨','軟':'软','較':'较','載':'载','輪':'轮',
-        '輯':'辑','輸':'输','轉':'转','辦':'办','這':'这','連':'连','進':'进','運':'运','過':'过','遞':'递','遠':'远','適':'适','選':'选',
-        '遺':'遗','還':'还','邊':'边','邏':'逻','醬':'酱','釣':'钓','鈕':'钮','鈴':'铃','銀':'银','銷':'销','錄':'录','錢':'钱','錯':'错',
-        '鍵':'键','鎖':'锁','鐘':'钟','長':'长','門':'门','閉':'闭','開':'开','間':'间','關':'关','陣':'阵','際':'际','隨':'随','險':'险',
-        '隱':'隐','隻':'只','雙':'双','雞':'鸡','離':'离','雲':'云','靜':'静','響':'响','頁':'页','頂':'顶','項':'项','順':'顺','須':'须',
-        '預':'预','頭':'头','顆':'颗','題':'题','額':'额','顏':'颜','類':'类','顧':'顾','顯':'显','風':'风','餃':'饺','餅':'饼','餘':'余',
-        '饋':'馈','馬':'马','驗':'验','驚':'惊','驟':'骤','體':'体','魚':'鱼','鴛':'鸳','鴦':'鸯','麵':'面','麼':'么','黃':'黄','點':'点',
-        '齊':'齐',
+        '兒':'儿','內':'内','兩':'两','凍':'冻','別':'别','刪':'删','則':'则','剛':'刚','動':'动','務':'务','勢':'势','區':'区','員':'员',
+        '問':'问','啟':'启','單':'单','嗎':'吗','嘆':'叹','嘗':'尝','噴':'喷','圓':'圆','圖':'图','執':'执','報':'报','場':'场','塊':'块',
+        '墊':'垫','壓':'压','壞':'坏','實':'实','寫':'写','寬':'宽','寶':'宝','將':'将','專':'专','尋':'寻','對':'对','導':'导','層':'层',
+        '屬':'属','帳':'帐','帶':'带','幫':'帮','幾':'几','庫':'库','廚':'厨','張':'张','強':'强','彈':'弹','後':'后','徑':'径','從':'从',
+        '復':'复','態':'态','應':'应','捲':'卷','掃':'扫','換':'换','搶':'抢','擇':'择','擊':'击','擋':'挡','據':'据','擠':'挤','擴':'扩',
+        '擾':'扰','攔':'拦','攤':'摊','敗':'败','數':'数','斷':'断','於':'于','時':'时','暢':'畅','暫':'暂','書':'书','會':'会','東':'东',
+        '條':'条','極':'极','構':'构','標':'标','樣':'样','機':'机','檔':'档','檢':'检','檯':'台','檻':'槛','櫃':'柜','欄':'栏','權':'权',
+        '歷':'历','歸':'归','氣':'气','決':'决','沒':'没','況':'况','淺':'浅','減':'减','測':'测','湯':'汤','準':'准','滿':'满','瀏':'浏',
+        '為':'为','無':'无','煩':'烦','熱':'热','燈':'灯','狀':'状','獨':'独','現':'现','環':'环','產':'产','畫':'画','異':'异','當':'当',
+        '疊':'叠','發':'发','監':'监','確':'确','碼':'码','種':'种','稱':'称','積':'积','穩':'稳','筆':'笔','節':'节','範':'范','簡':'简',
+        '籤':'签','紀':'纪','紅':'红','純':'纯','紙':'纸','級':'级','細':'细','組':'组','結':'结','給':'给','統':'统','經':'经','維':'维',
+        '網':'网','線':'线','編':'编','縮':'缩','總':'总','繪':'绘','繼':'继','續':'续','義':'义','聯':'联','聽':'听','腸':'肠','與':'与',
+        '舊':'旧','萬':'万','著':'着','蓋':'盖','蔥':'葱','薦':'荐','藍':'蓝','處':'处','號':'号','蝦':'虾','螢':'萤','補':'补','裝':'装',
+        '裡':'里','製':'制','複':'复','見':'见','規':'规','視':'视','覺':'觉','覽':'览','觀':'观','觸':'触','訂':'订','計':'计','訊':'讯',
+        '記':'记','設':'设','許':'许','詞':'词','詢':'询','試':'试','話':'话','該':'该','詳':'详','認':'认','語':'语','誤':'误','說':'说',
+        '調':'调','請':'请','論':'论','證':'证','識':'识','譯':'译','護':'护','讀':'读','變':'变','讓':'让','豬':'猪','貨':'货','販':'贩',
+        '買':'买','費':'费','資':'资','賣':'卖','賦':'赋','賴':'赖','購':'购','蹤':'踪','車':'车','軌':'轨','軟':'软','較':'较','載':'载',
+        '輪':'轮','輯':'辑','輸':'输','轉':'转','辦':'办','這':'这','連':'连','進':'进','運':'运','過':'过','遞':'递','遠':'远','適':'适',
+        '選':'选','遺':'遗','還':'还','邊':'边','邏':'逻','醬':'酱','釣':'钓','鈕':'钮','鈴':'铃','銀':'银','銷':'销','錄':'录','錢':'钱',
+        '錯':'错','鍵':'键','鎖':'锁','鐘':'钟','長':'长','門':'门','閉':'闭','開':'开','間':'间','關':'关','陣':'阵','際':'际','隨':'随',
+        '險':'险','隱':'隐','隻':'只','雙':'双','雞':'鸡','離':'离','雲':'云','靜':'静','響':'响','頁':'页','頂':'顶','項':'项','順':'顺',
+        '須':'须','預':'预','頭':'头','顆':'颗','題':'题','額':'额','顏':'颜','類':'类','顧':'顾','顯':'显','風':'风','餃':'饺','餅':'饼',
+        '餘':'余','饋':'馈','馬':'马','驗':'验','驚':'惊','驟':'骤','體':'体','魚':'鱼','鴛':'鸳','鴦':'鸯','麵':'面','麼':'么','黃':'黄',
+        '點':'点','齊':'齐',
     };
     function toSimplified(str) {
         return String(str).replace(/[\u4e00-\u9fff]/g, ch => T2S_MAP[ch] || ch);
@@ -2963,6 +3004,45 @@
         if (b) { b.innerText = getItemName(c.size); b.classList.toggle('on', c.size === '大的'); }
         easyRefreshCard(i);
     }
+    /* ═══════════════ ✅ ver5.9.21：簡易計數機（四則運算）═══════════════ */
+    let calcExpr = '', calcDone = false;
+    function openCalc() { document.getElementById('calc-modal').style.display = 'flex'; calcRender(); }
+    function closeCalc() { document.getElementById('calc-modal').style.display = 'none'; }
+    function calcValue(expr) {            // 回傳算出來的數字；算式不完整或不合法回傳 null
+        let e = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/[+\-*/.]+$/, '');
+        if (!e || !/^[0-9]+(\.[0-9]+)?([+\-*/][0-9]+(\.[0-9]+)?)*$/.test(e)) return null;
+        try { const r = Function('"use strict"; return (' + e + ')')(); return isFinite(r) ? Math.round(r * 1e8) / 1e8 : NaN; } catch (err) { return null; }
+    }
+    function calcRender() {
+        document.getElementById('calc-display').innerText = calcExpr === '' ? '0' : calcExpr.replace(/\*/g, '×');
+        const v = calcDone ? null : calcValue(calcExpr);
+        document.getElementById('calc-preview').innerText = (v === null || calcDone || /^[0-9.]+$/.test(calcExpr)) ? '' : (Number.isNaN(v) ? '無法計算' : '= ' + v);
+    }
+    function calcPress(k) {
+        const ops = '+-×÷';
+        if (k === 'C') { calcExpr = ''; calcDone = false; }
+        else if (k === '⌫') { calcExpr = calcDone ? '' : calcExpr.slice(0, -1); calcDone = false; }
+        else if (k === '=') {
+            const v = calcValue(calcExpr);
+            if (v === null) return;
+            calcExpr = Number.isNaN(v) ? '' : String(v);
+            calcDone = true;
+            if (Number.isNaN(v)) document.getElementById('calc-preview').innerText = '無法計算（除以 0？）';
+            document.getElementById('calc-display').innerText = calcExpr === '' ? '錯誤' : calcExpr;
+            return;
+        } else {
+            if (ops.includes(k)) {
+                if (calcExpr === '') return;
+                if (ops.includes(calcExpr.slice(-1))) calcExpr = calcExpr.slice(0, -1);   // 連按兩個運算符：換成後面這個
+                calcDone = false;
+            } else {
+                if (calcDone) { calcExpr = ''; calcDone = false; }                        // 算完之後直接輸入數字＝重新開始
+                if (k === '.') { const cur = calcExpr.split(/[+\-×÷]/).pop(); if (cur.includes('.')) return; if (cur === '') calcExpr += '0'; }
+            }
+            calcExpr += k;
+        }
+        calcRender();
+    }
     /* ═══════════════ ✅ ver5.9.20：總金額明細視窗 + PayNow QR ═══════════════
        點簡易頁最上面的「目前總金額」→ 跳出明細（目前已選的所有項目），下面三顆按鈕：
        ⬅️ 返回簡易｜💳 PayNow列印（列印廚房單，同時跳出這張單總金額的 PayNow QR，客人掃碼付款）｜👨‍🍳 列印廚房單（只印廚房單）。 */
@@ -3125,26 +3205,21 @@
         }));
     }
     function updateEasyBar() {
-        const btn = document.getElementById('easy-print-btn'), kb = document.getElementById('easy-kitchen-btn');
-        if (!btn || !kb) return;
-        const items = buildEasyItems();
+        const btn = document.getElementById('easy-print-btn'), kb = document.getElementById('easy-kitchen-btn'), pb = document.getElementById('easy-paynow-btn');
         const zh = userLang === 'zh';
+        const items = buildEasyItems();
         const amtEl = document.getElementById('easy-total-amt');
-        if (amtEl) amtEl.innerText = '$' + (items.length ? getCartTotals(items).final : 0).toFixed(2);   // ✅ ver5.9.20：頂部總金額條
-        if (items.length === 0) {
-            btn.innerText = zh ? '🧾 列印（含金額）' : '🧾 Print (with prices)';
-            kb.innerText = zh ? '👨‍🍳 廚房單（不含金額）' : '👨‍🍳 Kitchen (no prices)';
-            return;
-        }
-        const totals = getCartTotals(items);
-        const n = items.reduce((s, x) => s + x.qty, 0);
-        btn.innerText = `🧾 ${zh ? '列印' : 'Print'}（${n}${zh ? '份' : ''} · $${totals.final.toFixed(2)}）`;
-        kb.innerText = `👨‍🍳 ${zh ? '廚房單（不含金額）' : 'Kitchen (no prices)'}`;
+        if (amtEl) amtEl.innerText = '$' + (items.length ? getCartTotals(items).final : 0).toFixed(2);   // 頂部（會跟著往下拉凍結的）總金額條
+        // ✅ ver5.9.21：四顆按鈕都用兩行短標籤，窄螢幕（iPhone）也塞得下；總金額改看最上面那條
+        if (pb) pb.innerHTML = `💳 PayNow<br><small>${zh ? '＋廚房單' : '+ kitchen'}</small>`;
+        if (btn) btn.innerHTML = `🧾 ${zh ? '列印' : 'Print'}<br><small>${zh ? '含金額' : 'with prices'}</small>`;
+        if (kb) kb.innerHTML = `👨‍🍳 ${zh ? '廚房單' : 'Kitchen'}<br><small>${zh ? '不含金額' : 'no prices'}</small>`;
     }
     function easyClear() {
         if (!easyCards) return;
         initEasyCards();
         renderEasyPanel();
+        const p = document.getElementById('panel'); if (p) p.scrollTop = 0;   // ✅ ver5.9.21：清空後回到簡易頁最上面，不用再從最下面拉上去
     }
     /* withPrice=true：一般收據（含每個品項金額＋TOTAL）；withPrice=false：廚房單，完全不印金額。
        兩種都是同一份訂單、同一個流水號，只差在有沒有印金額（歷史紀錄會記住 hidePrice，重印時也會維持不印金額）。 */
@@ -3153,7 +3228,7 @@
         const items = buildEasyItems();
         if (items.length === 0) { alert(userLang === 'zh' ? '請先點圖片選擇想要的餐點' : 'Tap a photo to choose something first'); return; }
         easyBusy = true;
-        const btns = [document.getElementById('easy-print-btn'), document.getElementById('easy-kitchen-btn')];
+        const btns = [document.getElementById('easy-print-btn'), document.getElementById('easy-kitchen-btn'), document.getElementById('easy-paynow-btn')];
         btns.forEach(b => b.disabled = true);
         const originalCart = [...cart];
         cart = items;
