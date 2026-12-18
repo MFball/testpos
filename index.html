@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.21 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.22 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -233,19 +233,23 @@
     .easy-section { font-weight: 900; font-size: var(--easy-section-fs, 17px); margin: 16px 0 10px; padding: 8px 12px; background: var(--easy-section-bg, #f3e5f5); color: var(--easy-section-color, #6a1b9a); border-radius: 10px; }
     .easy-group { margin-bottom: var(--easy-group-gap, 16px); }
     .easy-add { width: 100%; margin-top: 8px; padding: 11px; border: 2px dashed #b39ddb; background: #faf5ff; color: #6a1b9a; border-radius: 12px; font-weight: 900; font-size: 0.95rem; }
-    .easy-remove { position: absolute; right: 8px; top: 44px; background: rgba(229,57,53,0.92); color: #fff; border: none; border-radius: 10px; padding: 5px 10px; font-weight: 900; font-size: 0.85rem; }
+    .easy-remove { position: absolute; right: 8px; top: 54px; background: rgba(229,57,53,0.92); color: #fff; border: none; border-radius: 10px; padding: 5px 10px; font-weight: 900; font-size: 0.85rem; }
     .easy-fields-soup { grid-template-columns: 1fr !important; }
     .easy-card { background: var(--easy-card-bg, #fff); border: 3px solid var(--easy-card-border, #eee); border-radius: 14px; overflow: hidden; }
     .easy-card-active { border-color: var(--easy-active, #7b1fa2); box-shadow: 0 2px 10px rgba(0,0,0,0.22); }
     .easy-card-soldout { opacity: 0.45; pointer-events: none; }
     .easy-media { cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; position: relative; aspect-ratio: var(--easy-ratio, 16 / 9); background: linear-gradient(135deg, #f2ebe0, #e8dcc4); }
     .easy-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .easy-top { position: absolute; left: 8px; top: 8px; right: 90px; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+    .easy-top { position: absolute; left: 8px; top: 8px; right: 150px; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
     .easy-name { background: var(--easy-name-bg, rgba(0,0,0,0.62)); color: var(--easy-name-color, #fff); font-weight: 900; font-size: var(--easy-name-fs, 18px); padding: 4px 12px; border-radius: 10px; }
     /* 點圖片加份數——品名旁邊的「X 數字」標籤；點它＝減 1 */
     .easy-qty { display: none; pointer-events: auto; background: var(--easy-qty-bg, #fff); color: var(--easy-qty-color, #222); font-weight: 900; font-size: var(--easy-qty-fs, 21px); padding: 2px 14px; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.3); cursor: pointer; }
-    .easy-price { position: absolute; right: 8px; top: 8px; background: var(--easy-price-bg, #e53935); color: var(--easy-price-color, #fff); font-weight: 900; font-size: var(--easy-price-fs, 17px); padding: 4px 11px; border-radius: 10px; display: none; }
+    .easy-price { position: absolute; right: 54px; top: 8px; background: var(--easy-price-bg, #e53935); color: var(--easy-price-color, #fff); font-weight: 900; font-size: var(--easy-price-fs, 17px); padding: 4px 11px; border-radius: 10px; display: none; }
     /* ✅ ver5.9.16：大小（左下）、堂食/外賣（右下）都放在圖片上，一按就切換；切換後變成醒目的顏色 */
+    /* ✅ ver5.9.22：右上角的圓形「不要什麼」按鈕：平常白底紅 ✕，有勾選時變紅底白字並顯示勾了幾項 */
+    .easy-ne { position: absolute; right: 8px; top: 8px; }
+    .easy-ne-btn { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #e53935; background: rgba(255,255,255,0.95); color: #e53935; font-weight: 900; font-size: 1.05rem; line-height: 1; padding: 0; box-shadow: 0 1px 5px rgba(0,0,0,0.3); touch-action: manipulation; }
+    .easy-ne-btn.on { background: #e53935; color: #fff; font-size: 0.9rem; }
     .easy-sz { position: absolute; left: 8px; bottom: 8px; }
     .easy-ta { position: absolute; right: 8px; bottom: 8px; }
     .easy-sz-btn, .easy-ta-btn { font-weight: 900; font-size: var(--easy-tog-fs, 16px); padding: 8px 16px; border-radius: 12px; border: 2px solid #fff; background: rgba(255,255,255,0.93); color: #444; touch-action: manipulation; }
@@ -324,7 +328,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.21</span>
+        <span id="version-tag">v5.9.22</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -404,6 +408,16 @@
         <div style="background:#fff; border-radius:16px; padding:16px; width:min(92vw,420px); max-height:82vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
             <div id="easy-noodle-title" style="font-weight:900; font-size:1.15rem; margin-bottom:10px;">麵種</div>
             <div id="easy-noodle-list" style="overflow-y:auto; flex:1;"></div>
+        </div>
+    </div>
+    <div id="easy-ne-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasyNoExtra()">
+        <div style="background:#fff; border-radius:16px; padding:16px; width:min(92vw,420px); max-height:80vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
+            <div id="easy-ne-title" style="font-weight:900; font-size:1.15rem; margin-bottom:10px;">不要什麼</div>
+            <div id="easy-ne-list" style="overflow-y:auto; flex:1;"></div>
+            <div style="display:flex; gap:8px; margin-top:12px;">
+                <button class="bb-btn" style="background:#90a4ae; flex:1;" onclick="clearEasyNoExtra()">清除全部</button>
+                <button class="bb-btn" style="background:var(--primary); flex:1.5;" onclick="closeEasyNoExtra()">✅ 完成</button>
+            </div>
         </div>
     </div>
     <div id="easy-add-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasyAdd()">
@@ -2897,7 +2911,7 @@
             if (cfg.sauce && config.sauces.includes(cfg.sauce)) sauce = cfg.sauce;
         }
         // ✅ ver5.9.17：加料改成多選（adds 是勾選的加料清單）；分湯只有外賣，所以預設醬料是分湯時直接設成外賣
-        return { key, cat, size: '小的', noodle, sauce, sauce2: '', adds: [], qty: 0, takeaway: (sauce === '分湯') };
+        return { key, cat, size: '小的', noodle, sauce, sauce2: '', adds: [], noExtra: [], qty: 0, takeaway: (sauce === '分湯') };
     }
     function initEasyCards() {
         easyCards = [];
@@ -2942,6 +2956,7 @@
                     <div class="easy-name">${getItemName(c.key)}${soldOut ? (zh ? '（缺貨）' : ' (Sold out)') : ''}</div>
                     <div class="easy-qty" id="easy-qty-${i}" onclick="easyDec(${i},event)" style="${c.qty >= 1 ? 'display:block;' : ''}">X ${c.qty}</div>
                 </div>
+                <div class="easy-ne" onclick="event.stopPropagation()"><button class="easy-ne-btn ${c.noExtra.length ? 'on' : ''}" id="easy-nebtn-${i}" title="${zh ? '不要什麼' : 'No extras'}" onclick="openEasyNoExtra(${i})">${easyNeLabel(c)}</button></div>
                 <div class="easy-price" id="easy-price-${i}" style="${c.qty >= 1 ? 'display:block;' : ''}">$${easyLinePrice(c).toFixed(2)}</div>
                 ${removable ? `<button class="easy-remove" onclick="event.stopPropagation(); easyRemoveCard(${i})">✕ ${zh ? '移除' : 'Remove'}</button>` : ''}
                 <div class="easy-sz" onclick="event.stopPropagation()"><button class="easy-sz-btn ${c.size === '大的' ? 'on' : ''}" id="easy-size-${i}" onclick="easyToggleSize(${i})">${getItemName(c.size)}</button></div>
@@ -3058,6 +3073,7 @@
                 if (it.category !== '湯') { opts.push(getItemName(it.noodleKey)); opts.push(it.sauceKeys.map(k => getItemName(k)).join('+')); }
                 const adds = Object.keys(it.additionKeys || {});
                 if (adds.length) opts.push((zh ? '加：' : '+') + adds.map(k => getItemName(k)).join(zh ? '、' : ', '));
+                if (it.noExtraKeys && it.noExtraKeys.length) opts.push('🚫 ' + (zh ? '不要：' : 'No: ') + it.noExtraKeys.map(k => getItemName(k)).join(zh ? '、' : ', '));
                 return `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name">${getItemName(it.mainKey)}（${getItemName(it.sizeKey)}）${it.isTakeaway ? ' 🥡' : ' 🍽'}</div><div class="easy-sum-opt">${opts.join(' · ')}</div></div><div class="easy-sum-price">×${it.qty}<small>$${easyItemLine(it).toFixed(2)}</small></div></div>`;
             }).join('') + (totals.discount > 0 ? `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name" style="color:#e65100;">🎉 ${zh ? '活動優惠' : 'Promotion'}</div></div><div class="easy-sum-price" style="color:#e65100;">-$${totals.discount.toFixed(2)}</div></div>` : '');
         document.getElementById('easy-sum-total').innerHTML = `<span>${zh ? '總金額' : 'Total'}</span><span>$${(items.length ? totals.final : 0).toFixed(2)}</span>`;
@@ -3144,6 +3160,40 @@
         document.getElementById('easy-noodle-modal').style.display = 'none';
         easyNoodleTarget = -1;
     }
+    /* ✅ ver5.9.22：每張卡片右上角的圓形「✕」按鈕＝「不要什麼」。按下去跳出勾選清單（跟客製化面板的「不要什麼」同一份選項），
+       打勾＝不要；有勾選時按鈕變紅色並顯示勾了幾項。列印時會跟平常一樣印出「不要：…」。 */
+    let easyNeTarget = -1, easyNeList = [];
+    function easyNeLabel(c) { return c.noExtra.length ? '✕' + c.noExtra.length : '✕'; }
+    function easyNeRefresh(i) {
+        const c = easyCards[i], b = document.getElementById('easy-nebtn-' + i);
+        if (b) { b.innerText = easyNeLabel(c); b.classList.toggle('on', c.noExtra.length > 0); }
+    }
+    function easyNeRows() {
+        const c = easyCards[easyNeTarget];
+        document.getElementById('easy-ne-list').innerHTML = easyNeList.map((k, idx) =>
+            `<div class="easy-add-row" onclick="toggleEasyNoExtra(${idx})"><span class="easy-add-check" id="easy-nerow-${idx}">${c.noExtra.includes(k) ? '✅' : '⬜'}</span><span class="easy-add-name">${getItemName(k)}</span></div>`).join('')
+            || `<div style="color:#999; padding:16px;">${userLang === 'zh' ? '（還沒有「不要什麼」選項，請到主理員後台新增）' : '(No options yet — add them in the admin)'}</div>`;
+    }
+    function openEasyNoExtra(i) {
+        easyNeTarget = i;
+        easyNeList = Object.keys(config.noExtraImgs);
+        document.getElementById('easy-ne-title').innerText = (userLang === 'zh' ? '🚫 不要什麼（可多選）：' : '🚫 No extras (multi): ') + getItemName(easyCards[i].key);
+        easyNeRows();
+        document.getElementById('easy-ne-modal').style.display = 'flex';
+    }
+    function toggleEasyNoExtra(idx) {
+        const c = easyCards[easyNeTarget], k = easyNeList[idx]; if (!c || k === undefined) return;
+        const p = c.noExtra.indexOf(k);
+        if (p >= 0) c.noExtra.splice(p, 1); else c.noExtra.push(k);
+        const el = document.getElementById('easy-nerow-' + idx); if (el) el.innerText = c.noExtra.includes(k) ? '✅' : '⬜';
+        easyNeRefresh(easyNeTarget);
+    }
+    function clearEasyNoExtra() {
+        const c = easyCards[easyNeTarget]; if (!c) return;
+        c.noExtra = [];
+        easyNeRows(); easyNeRefresh(easyNeTarget);
+    }
+    function closeEasyNoExtra() { document.getElementById('easy-ne-modal').style.display = 'none'; easyNeTarget = -1; }
     /* ✅ ver5.9.17：加料多選——勾選清單視窗。每個打勾的加料各算 1 份；點一下切換打勾，按「完成」或點視窗外面關閉。 */
     let easyAddTarget = -1;
     function openEasyAdd(i) {
@@ -3200,7 +3250,7 @@
             mainKey: c.key, sizeKey: c.size,
             noodleKey: c.cat === '湯' ? '湯品' : c.noodle,
             sauceKeys: c.cat === '湯' ? ['湯'] : [c.sauce, c.sauce2].filter(Boolean),
-            specialKeys: [], noExtraKeys: [], additionKeys: easyAddObj(c),
+            specialKeys: [], noExtraKeys: [...(c.noExtra || [])], additionKeys: easyAddObj(c),
             price: easyUnitPrice(c), qty: c.qty, category: c.cat, isTakeaway: c.takeaway
         }));
     }
