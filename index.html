@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.22 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.23 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -269,6 +269,25 @@
     .easy-noodle-row.sel { border: 4px solid #333; }
     .easy-noodle-name.two { background: rgba(255,255,255,0.8); color: #222; padding: 2px 16px; border-radius: 8px; }   /* 兩色底的時候，名字墊一塊半透明白底，兩邊顏色都看得清楚 */
     .easy-add-btn { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* ✅ ver5.9.23 更新一：麵種彈窗旁邊新增一列「特別要求」按鈕，按鈕形狀係向右尖嘅三角形（clip-path），
+       撳一下即係把該特別要求放入呢份餐（再撳一次取消），選中時變橙底白字 */
+    .easy-special-btn { display:block; width:100%; min-height:54px; margin:6px 0; border:none; cursor:pointer;
+        clip-path: polygon(0 0, 100% 50%, 0 100%); background:#ffe0b2; color:#6d3b00;
+        font-size:1.05rem; font-weight:900; text-align:left; padding:6px 42px 6px 14px;
+        touch-action: manipulation; -webkit-user-select:none; user-select:none; }
+    .easy-special-btn.sel { background:#ef6c00; color:#fff; }
+    /* ✅ ver5.9.23 更新一（跟老闆手繪圖）：麵種喺左邊，右邊每一行旁邊有一個方形按鈕，入面係向右尖三角形 ▶；
+       撳 ▶ 就揀埋嗰行麵種，同時打開下面嘅特別要求清單俾你放入去 */
+    .easy-noodle-flexrow { display:flex; gap:10px; align-items:stretch; margin:6px 0; }
+    .easy-noodle-flexrow .easy-noodle-row { flex:1; margin:0; }
+    .easy-tri-btn { width:64px; flex:none; border:3px solid #333; border-radius:12px; background:#fff8e1; color:#e65100;
+        font-size:1.6rem; font-weight:900; line-height:1; cursor:pointer; touch-action:manipulation;
+        -webkit-user-select:none; user-select:none; }
+    .easy-tri-btn.on { background:#ef6c00; color:#fff; }
+    /* ✅ ver5.9.23 更新三：簡易相片右下角上面加 🔍 放大掣，撳一下全屏放大相片（唔會加份數），再撳任何位置關閉 */
+    .easy-zoom-btn { position:absolute; right:8px; bottom:56px; width:38px; height:38px; border-radius:50%;
+        border:2px solid #fff; background:rgba(255,255,255,0.93); font-size:1rem; line-height:1; padding:0;
+        box-shadow:0 1px 5px rgba(0,0,0,0.3); touch-action:manipulation; z-index:5; }
     .easy-add-row { display: flex; align-items: center; gap: 12px; padding: 12px 8px; border-bottom: 1px solid #eee; font-size: 1.1rem; font-weight: 900; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
     .easy-add-check { font-size: 1.4rem; }
     .easy-add-name { flex: 1; }
@@ -328,7 +347,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.22</span>
+        <span id="version-tag">v5.9.23</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -405,10 +424,23 @@
         </div>
     </div>
     <div id="easy-noodle-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasyNoodle()">
-        <div style="background:#fff; border-radius:16px; padding:16px; width:min(92vw,420px); max-height:82vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
+        <div style="background:#fff; border-radius:16px; padding:16px; width:min(96vw,640px); max-height:82vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
             <div id="easy-noodle-title" style="font-weight:900; font-size:1.15rem; margin-bottom:10px;">麵種</div>
-            <div id="easy-noodle-list" style="overflow-y:auto; flex:1;"></div>
+            <!-- ✅ ver5.9.23 更新一（跟老闆手繪圖）：左邊一列麵種（面薄／面子／粿條…），右邊每一行旁邊一個 ▶ 按鈕；
+                 撳 ▶ 打開下面特別要求清單，把特別要求放入呢份餐 -->
+            <div id="easy-noodle-list" style="overflow-y:auto; flex:1; min-height:0;"></div>
+            <div id="easy-special-panel" style="display:none; border-top:3px dashed #ffb74d; margin-top:10px; padding-top:8px;">
+                <div id="easy-special-title" style="font-weight:900; font-size:1rem; color:#e65100; margin-bottom:4px;">★ 特別要求</div>
+                <div id="easy-special-list" style="overflow-y:auto; max-height:32vh;"></div>
+            </div>
+            <button class="bb-btn" style="background:var(--primary); margin-top:12px; flex:none; width:100%;" onclick="closeEasyNoodle()">✅ 完成</button>
         </div>
+    </div>
+    <!-- ✅ ver5.9.23 更新三：簡易相片放大窗，撳任何位置關閉 -->
+    <div id="easy-zoom-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:3400; align-items:center; justify-content:center; flex-direction:column; padding:16px; box-sizing:border-box;" onclick="closeEasyZoom()">
+        <img id="easy-zoom-img" alt="" style="max-width:100%; max-height:82vh; object-fit:contain; border-radius:14px;">
+        <div id="easy-zoom-name" style="color:#fff; font-weight:900; font-size:1.4rem; margin-top:12px; text-align:center;"></div>
+        <div style="color:#ccc; font-size:0.85rem; margin-top:4px;">撳任何位置關閉</div>
     </div>
     <div id="easy-ne-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasyNoExtra()">
         <div style="background:#fff; border-radius:16px; padding:16px; width:min(92vw,420px); max-height:80vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
@@ -2911,7 +2943,11 @@
             if (cfg.sauce && config.sauces.includes(cfg.sauce)) sauce = cfg.sauce;
         }
         // ✅ ver5.9.17：加料改成多選（adds 是勾選的加料清單）；分湯只有外賣，所以預設醬料是分湯時直接設成外賣
-        return { key, cat, size: '小的', noodle, sauce, sauce2: '', adds: [], noExtra: [], qty: 0, takeaway: (sauce === '分湯') };
+        // ✅ ver5.9.23 更新二：記低呢張卡嘅預設組合（_def，例如面薄／辣椒／堂食／小）同 _autoOrdered 旗標，
+        //    之後只要改咗任何一樣同預設唔同，就自動當落單 1 份（見 easyMaybeAutoOrder），列印/清空後重新初始化先至回復。
+        const card = { key, cat, size: '小的', noodle, sauce, sauce2: '', adds: [], noExtra: [], specials: [], qty: 0, takeaway: (sauce === '分湯'), _autoOrdered: false };
+        card._def = { size: card.size, noodle: card.noodle, sauce: card.sauce, sauce2: '', adds: [], noExtra: [], specials: [], takeaway: card.takeaway };
+        return card;
     }
     function initEasyCards() {
         easyCards = [];
@@ -2945,7 +2981,7 @@
             const noodleList = (nk.includes(c.noodle) ? nk : [c.noodle, ...nk]).map(k => [k, getItemName(k)]);
             const sauceList = config.sauces.map(k => [k, getItemName(k)]);
             fields = `<div class="easy-fields">
-                <label class="easy-field"><span>${lbl('麵種', 'Noodle')}</span><button class="easy-sel easy-sel-noodle easy-noodle-btn" id="easy-noodle-${i}" style="${easyNoodleStyle(c.noodle)}" onclick="openEasyNoodle(${i})">${getItemName(c.noodle)} ▾</button></label>
+                <label class="easy-field"><span>${lbl('麵種', 'Noodle')}</span><button class="easy-sel easy-sel-noodle easy-noodle-btn" id="easy-noodle-${i}" style="${easyNoodleStyle(c.noodle)}" onclick="openEasyNoodle(${i})">${getItemName(c.noodle)}${(c.specials && c.specials.length) ? ' ★' + c.specials.length : ''} ▾</button></label>
                 <label class="easy-field"><span>${lbl('醬料', 'Sauce')}</span><select class="easy-sel easy-sel-sauce" onchange="easySet(${i},'sauce',this.value)">${easyOpts(sauceList, c.sauce)}</select></label>
                 <label class="easy-field"><span>${lbl('加醬料', '+ Sauce')}</span><select class="easy-sel easy-sel-sauce2" id="easy-s2-${i}" onchange="easySet(${i},'sauce2',this.value)" ${EASY_EXCLUSIVE.includes(c.sauce) ? 'disabled' : ''}>${easyOpts(easySauce2List(c), c.sauce2)}</select></label>
                 ${addSel}</div>`;
@@ -2959,6 +2995,7 @@
                 <div class="easy-ne" onclick="event.stopPropagation()"><button class="easy-ne-btn ${c.noExtra.length ? 'on' : ''}" id="easy-nebtn-${i}" title="${zh ? '不要什麼' : 'No extras'}" onclick="openEasyNoExtra(${i})">${easyNeLabel(c)}</button></div>
                 <div class="easy-price" id="easy-price-${i}" style="${c.qty >= 1 ? 'display:block;' : ''}">$${easyLinePrice(c).toFixed(2)}</div>
                 ${removable ? `<button class="easy-remove" onclick="event.stopPropagation(); easyRemoveCard(${i})">✕ ${zh ? '移除' : 'Remove'}</button>` : ''}
+                ${img ? `<button class="easy-zoom-btn" title="${zh ? '放大相片' : 'Zoom photo'}" onclick="event.stopPropagation(); openEasyZoom(${i})">🔍</button>` : ''}
                 <div class="easy-sz" onclick="event.stopPropagation()"><button class="easy-sz-btn ${c.size === '大的' ? 'on' : ''}" id="easy-size-${i}" onclick="easyToggleSize(${i})">${getItemName(c.size)}</button></div>
                 <div class="easy-ta" onclick="event.stopPropagation()"><button class="easy-ta-btn ${c.takeaway ? 'on' : ''}" id="easy-ta-${i}" onclick="easyToggleTa(${i})">${c.takeaway ? (zh ? '🥡 外賣' : '🥡 Takeaway') : (zh ? '🍽 堂食' : '🍽 Dine-in')}</button></div>
             </div>
@@ -3001,6 +3038,28 @@
         if (badge) { badge.style.display = c.qty >= 1 ? 'block' : 'none'; badge.innerText = 'X ' + c.qty; }
         updateEasyBar();
     }
+    /* ✅ ver5.9.23 更新二：簡易卡只要有任何一樣同預設唔同（麵種／醬料／加醬料／大小／堂食外賣／加料／不要什麼／特別要求），
+       就確定係要落單，自動變 1 份；之後再點改都唔會再加一、唔會重覆（_autoOrdered 旗標記住已自動落過）。
+       列印成功或按清空會 initEasyCards() 重新整卡，旗標同預設一齊回復。手動點圖片加份、點 X 減份照舊唔受影響。 */
+    function easyIsDefault(c) {
+        const d = c._def; if (!d) return true;
+        const sameArr = (a, b) => (a || []).length === (b || []).length && (a || []).every(x => (b || []).includes(x));
+        return c.size === d.size && c.noodle === d.noodle && c.sauce === d.sauce && (c.sauce2 || '') === d.sauce2
+            && c.takeaway === d.takeaway && sameArr(c.adds, d.adds) && sameArr(c.noExtra, d.noExtra) && sameArr(c.specials, d.specials);
+    }
+    function easyMaybeAutoOrder(i) {
+        const c = easyCards[i]; if (!c || c._autoOrdered) return;
+        if (!easyIsDefault(c)) { c._autoOrdered = true; if (c.qty < 1) c.qty = 1; }
+    }
+    /* ✅ ver5.9.23 更新三：撳 🔍 放大簡易相片（全屏顯示，唔加份數）；撳任何位置關閉 */
+    function openEasyZoom(i) {
+        const c = easyCards[i]; if (!c) return;
+        const img = getItemImage(c.key); if (!img) return;
+        document.getElementById('easy-zoom-img').src = img;
+        document.getElementById('easy-zoom-name').innerText = getItemName(c.key);
+        document.getElementById('easy-zoom-modal').style.display = 'flex';
+    }
+    function closeEasyZoom() { document.getElementById('easy-zoom-modal').style.display = 'none'; }
     function easyTap(i) {          // 點圖片＝加 1 份
         const c = easyCards[i];
         if (!c || isMenuItemSoldOut(c.key, c.cat)) return;
@@ -3017,6 +3076,7 @@
         c.size = c.size === '大的' ? '小的' : '大的';
         const b = document.getElementById('easy-size-' + i);
         if (b) { b.innerText = getItemName(c.size); b.classList.toggle('on', c.size === '大的'); }
+        easyMaybeAutoOrder(i);   // ✅ ver5.9.23 更新二
         easyRefreshCard(i);
     }
     /* ═══════════════ ✅ ver5.9.21：簡易計數機（四則運算）═══════════════ */
@@ -3073,6 +3133,7 @@
                 if (it.category !== '湯') { opts.push(getItemName(it.noodleKey)); opts.push(it.sauceKeys.map(k => getItemName(k)).join('+')); }
                 const adds = Object.keys(it.additionKeys || {});
                 if (adds.length) opts.push((zh ? '加：' : '+') + adds.map(k => getItemName(k)).join(zh ? '、' : ', '));
+                if (it.specialKeys && it.specialKeys.length) opts.push('★ ' + it.specialKeys.map(k => getItemName(k)).join(zh ? '、' : ', '));
                 if (it.noExtraKeys && it.noExtraKeys.length) opts.push('🚫 ' + (zh ? '不要：' : 'No: ') + it.noExtraKeys.map(k => getItemName(k)).join(zh ? '、' : ', '));
                 return `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name">${getItemName(it.mainKey)}（${getItemName(it.sizeKey)}）${it.isTakeaway ? ' 🥡' : ' 🍽'}</div><div class="easy-sum-opt">${opts.join(' · ')}</div></div><div class="easy-sum-price">×${it.qty}<small>$${easyItemLine(it).toFixed(2)}</small></div></div>`;
             }).join('') + (totals.discount > 0 ? `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name" style="color:#e65100;">🎉 ${zh ? '活動優惠' : 'Promotion'}</div></div><div class="easy-sum-price" style="color:#e65100;">-$${totals.discount.toFixed(2)}</div></div>` : '');
@@ -3136,25 +3197,60 @@
     /* ✅ ver5.9.19：麵種改成「自己的彈出清單」——iPad/iPhone 內建的下拉選單，選項的底色不能改（全部都是白色），
        所以麵種改成一顆按鈕，按下去跳出我們自己畫的清單，每一種麵用後台設定的顏色（單色或左右兩色）顯示，
        點一下就選好並關閉。沒設定顏色的麵，用共用的「麵種底色」。 */
-    let easyNoodleTarget = -1, easyNoodleList = [];
+    let easyNoodleTarget = -1, easyNoodleList = [], easySpecialList = [];   // ✅ ver5.9.23 更新一
     function openEasyNoodle(i) {
         easyNoodleTarget = i;
         const c = easyCards[i], cm = easyNoodleColorMap(), nk = Object.keys(config.noodleTypeImgs);
         easyNoodleList = nk.includes(c.noodle) ? nk : [c.noodle, ...nk];
         document.getElementById('easy-noodle-title').innerText = (userLang === 'zh' ? '選擇麵種：' : 'Noodle: ') + getItemName(c.key);
-        document.getElementById('easy-noodle-list').innerHTML = easyNoodleList.map((k, idx) => {
-            const nc = cm[k];
-            const two = !!(nc && nc.c2);
-            const st = nc ? easyNoodleStyle(k) : '';
-            const sel = (k === c.noodle);
-            return `<div class="easy-noodle-row ${nc ? '' : 'easy-noodle-plain'} ${sel ? 'sel' : ''}" style="${st}" onclick="pickEasyNoodle(${idx})"><span class="easy-noodle-name ${two ? 'two' : ''}">${sel ? '✓ ' : ''}${getItemName(k)}</span></div>`;
-        }).join('');
+        easyNoodleRows();
+        /* ✅ ver5.9.23 更新一：彈窗右邊旁邊一列向右尖三角形按鈕＝特別要求（config.specials，同客製化面板同一份清單），
+           撳一下放入呢份餐、再撳取消，可多選，唔會關窗；撳「完成」或窗外先關。 */
+        easySpecialList = [...(config.specials || [])];
+        document.getElementById('easy-special-title').innerText = userLang === 'zh' ? '★ 特別要求（撳一下放入，再撳取消）' : '★ Special requests (tap to add)';
+        document.getElementById('easy-special-panel').style.display = (c.specials && c.specials.length) ? 'block' : 'none';
+        easySpecialRows();
         document.getElementById('easy-noodle-modal').style.display = 'flex';
+    }
+    /* ✅ ver5.9.23 更新一（手繪圖排版）：每一行左邊麵種、右邊方形 ▶ 按鈕 */
+    function easyNoodleRows() {
+        const c = easyCards[easyNoodleTarget], cm = easyNoodleColorMap(); if (!c) return;
+        document.getElementById('easy-noodle-list').innerHTML = easyNoodleList.map((k, idx) => {
+            const nc = cm[k], two = !!(nc && nc.c2), sel = (k === c.noodle);
+            return `<div class="easy-noodle-flexrow"><div class="easy-noodle-row ${nc ? '' : 'easy-noodle-plain'} ${sel ? 'sel' : ''}" style="${nc ? easyNoodleStyle(k) : ''}" onclick="pickEasyNoodle(${idx})"><span class="easy-noodle-name ${two ? 'two' : ''}">${sel ? '✓ ' : ''}${getItemName(k)}</span></div><button class="easy-tri-btn ${sel && c.specials && c.specials.length ? 'on' : ''}" title="特別要求" onclick="openEasySpecials(${idx})">▶</button></div>`;
+        }).join('');
+    }
+    function openEasySpecials(idx) {   // 撳 ▶：揀埋嗰行麵種 + 打開特別要求清單
+        pickEasyNoodle(idx);
+        const panel = document.getElementById('easy-special-panel');
+        panel.style.display = 'block';
+        easySpecialRows();
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function easySpecialRows() {
+        const c = easyCards[easyNoodleTarget]; if (!c) return;
+        document.getElementById('easy-special-list').innerHTML = easySpecialList.map((k, idx) =>
+            `<button class="easy-special-btn ${(c.specials || []).includes(k) ? 'sel' : ''}" onclick="toggleEasySpecial(${idx})">${(c.specials || []).includes(k) ? '✓ ' : ''}${getItemName(k)}</button>`).join('')
+            || `<div style="color:#999; padding:16px;">${userLang === 'zh' ? '（還沒有特別要求選項，請到主理員後台新增）' : '(No special requests yet)'}</div>`;
+    }
+    function toggleEasySpecial(idx) {
+        const c = easyCards[easyNoodleTarget], k = easySpecialList[idx]; if (!c || k === undefined) return;
+        if (!c.specials) c.specials = [];
+        const p = c.specials.indexOf(k);
+        if (p >= 0) c.specials.splice(p, 1); else c.specials.push(k);
+        easySpecialRows(); easyNoodleRows();
+        const ns = document.getElementById('easy-noodle-' + easyNoodleTarget);
+        if (ns) ns.innerText = getItemName(c.noodle) + (c.specials.length ? ' ★' + c.specials.length : '') + ' ▾';
+        easyMaybeAutoOrder(easyNoodleTarget);   // ✅ ver5.9.23 更新二：加咗特別要求都算同預設唔同
+        easyRefreshCard(easyNoodleTarget);
     }
     function pickEasyNoodle(idx) {
         const k = easyNoodleList[idx];
-        if (easyNoodleTarget >= 0 && k !== undefined) easySet(easyNoodleTarget, 'noodle', k);
-        closeEasyNoodle();
+        if (easyNoodleTarget >= 0 && k !== undefined) {
+            easySet(easyNoodleTarget, 'noodle', k);
+            /* ✅ ver5.9.23 更新一：揀完麵種唔即刻關窗，等埋撳 ▶ 揀特別要求；撳「完成」或窗外先關 */
+            easyNoodleRows();
+        }
     }
     function closeEasyNoodle() {
         document.getElementById('easy-noodle-modal').style.display = 'none';
@@ -3187,11 +3283,12 @@
         if (p >= 0) c.noExtra.splice(p, 1); else c.noExtra.push(k);
         const el = document.getElementById('easy-nerow-' + idx); if (el) el.innerText = c.noExtra.includes(k) ? '✅' : '⬜';
         easyNeRefresh(easyNeTarget);
+        easyMaybeAutoOrder(easyNeTarget); easyRefreshCard(easyNeTarget);   // ✅ ver5.9.23 更新二
     }
     function clearEasyNoExtra() {
         const c = easyCards[easyNeTarget]; if (!c) return;
         c.noExtra = [];
-        easyNeRows(); easyNeRefresh(easyNeTarget);
+        easyNeRows(); easyNeRefresh(easyNeTarget); easyRefreshCard(easyNeTarget);
     }
     function closeEasyNoExtra() { document.getElementById('easy-ne-modal').style.display = 'none'; easyNeTarget = -1; }
     /* ✅ ver5.9.17：加料多選——勾選清單視窗。每個打勾的加料各算 1 份；點一下切換打勾，按「完成」或點視窗外面關閉。 */
@@ -3210,6 +3307,7 @@
         const row = document.getElementById('easy-addrow-' + key);
         if (row) row.querySelector('.easy-add-check').innerText = c.adds.includes(key) ? '✅' : '⬜';
         const b = document.getElementById('easy-addbtn-' + easyAddTarget); if (b) b.innerText = easyAddLabel(c);
+        easyMaybeAutoOrder(easyAddTarget);   // ✅ ver5.9.23 更新二
         easyRefreshCard(easyAddTarget);   // 價錢、列印鈕上的總額即時更新
     }
     function closeEasyAdd() {
@@ -3230,12 +3328,13 @@
         c.takeaway = !c.takeaway;
         const b = document.getElementById('easy-ta-' + i), zh = userLang === 'zh';
         if (b) { b.innerText = c.takeaway ? (zh ? '🥡 外賣' : '🥡 Takeaway') : (zh ? '🍽 堂食' : '🍽 Dine-in'); b.classList.toggle('on', c.takeaway); }
+        easyMaybeAutoOrder(i);   // ✅ ver5.9.23 更新二
         easyRefreshCard(i);
     }
     function easySet(i, field, value) {
         const c = easyCards[i];
         c[field] = value;
-        if (field === 'noodle') { const ns = document.getElementById('easy-noodle-' + i); if (ns) { ns.style.cssText = easyNoodleStyle(value); ns.innerText = getItemName(value) + ' ▾'; } }   // ✅ ver5.9.18：選單底色跟著麵種變色
+        if (field === 'noodle') { const ns = document.getElementById('easy-noodle-' + i); if (ns) { ns.style.cssText = easyNoodleStyle(value); ns.innerText = getItemName(value) + ((c.specials && c.specials.length) ? ' ★' + c.specials.length : '') + ' ▾'; } }   // ✅ ver5.9.18：選單底色跟著麵種變色
         if (field === 'sauce') {
             if (value === '分湯') { c.takeaway = true; easySyncTa(i); }   // ✅ ver5.9.17：選了分湯就強制切成外賣
             // 選了湯/分湯就不能再加乾醬料；第一個醬料改成跟「加醬料」一樣的，就把加醬料清掉
@@ -3243,6 +3342,7 @@
             const sel = document.getElementById('easy-s2-' + i);
             if (sel) { sel.innerHTML = easyOpts(easySauce2List(c), c.sauce2); sel.disabled = EASY_EXCLUSIVE.includes(c.sauce); }
         }
+        easyMaybeAutoOrder(i);   // ✅ ver5.9.23 更新二：改麵種/醬料/加醬料同預設唔同＝自動 1 份
         easyRefreshCard(i);
     }
     function buildEasyItems() {
@@ -3250,7 +3350,7 @@
             mainKey: c.key, sizeKey: c.size,
             noodleKey: c.cat === '湯' ? '湯品' : c.noodle,
             sauceKeys: c.cat === '湯' ? ['湯'] : [c.sauce, c.sauce2].filter(Boolean),
-            specialKeys: [], noExtraKeys: [...(c.noExtra || [])], additionKeys: easyAddObj(c),
+            specialKeys: [...(c.specials || [])], noExtraKeys: [...(c.noExtra || [])], additionKeys: easyAddObj(c),   // ✅ ver5.9.23 更新一：特別要求跟單列印
             price: easyUnitPrice(c), qty: c.qty, category: c.cat, isTakeaway: c.takeaway
         }));
     }
