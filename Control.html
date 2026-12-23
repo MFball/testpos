@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Million 麵店 · 主理員後台 ver2.14.0</title>
+<title>Million 麵店 · 主理員後台 ver2.15.0</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025; --add: #673ab7;
@@ -129,7 +129,7 @@
 <!-- ══════════════════ PIN 登入畫面 ══════════════════ -->
 <div id="pinGate">
     <div style="font-size:2.5rem;">🍜</div>
-    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">ver2.14.0</small></h2>
+    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">ver2.15.0</small></h2>
     <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="輸入密碼">
     <div id="pinError"></div>
     <button id="pinBtn" onclick="checkPin()">進入</button>
@@ -138,7 +138,7 @@
 <!-- ══════════════════ 主畫面 ══════════════════ -->
 <div id="app">
     <div class="topbar">
-        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">ver2.14.0</span></h1>
+        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">ver2.15.0</span></h1>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-success" onclick="seedDefaults()">📥 補齊預設資料</button>
             <button class="btn btn-plain" onclick="reloadMenu()">↻ 重新整理</button>
@@ -554,10 +554,18 @@
         </div>
 
         <div id="f-img-section">
-            <div class="field-label">圖片網址</div>
-            <input id="f-img" class="field-input" placeholder="https://..." oninput="updatePreview()">
-            <div class="hint-text">推薦用 https://ibb.co 上傳圖片後貼連結；留空則前台顯示跑馬燈文字</div>
-            <img id="previewImg" style="display:none;">
+            <div class="field-label" id="f-img-label">圖片網址</div>
+            <input id="f-img" class="field-input" placeholder="https://..." oninput="onImgUrlInput()">
+            <div id="f-img-upload-wrap" style="display:none; margin-top:10px;">
+                <input id="f-img-file" type="file" accept="image/*" style="display:none;" onchange="onNoodlePhotoSelected(this)">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" style="flex:1; min-width:150px;" onclick="document.getElementById('f-img-file').click()">📷 上傳麵種相片</button>
+                    <button type="button" class="btn btn-plain" style="flex:0 0 auto;" onclick="clearFormPhoto()">清除相片</button>
+                </div>
+                <div class="hint-text">可直接由手機／電腦選相。系統只會置中裁成正方形並縮小儲存，不會調色；按「儲存」後，index.html 選擇麵種時會即時更新。</div>
+            </div>
+            <div class="hint-text" id="f-img-hint">推薦用 https://ibb.co 上傳圖片後貼連結；留空則前台顯示跑馬燈文字</div>
+            <img id="previewImg" style="display:none; width:100%; max-height:240px; object-fit:cover; border-radius:12px; margin-top:10px;">
         </div>
 
         <div class="form-actions">
@@ -656,6 +664,7 @@ const CATS = {
     '簡易設定': { type: 'easy' }
 };
 
+let pendingUploadedImg = '';   // ver2.15.0：麵種相片上傳後暫存 data URL，按儲存才寫入雲端
 let menuData = { prices: {}, foodImgs: {}, soupImgs: {}, additions: {}, items: {}, meta: {}, noWant: {}, specialRequest: {}, noodleTypes: {} };
 let printConfig = {
     shopName: "Million 麵店",
@@ -1779,9 +1788,13 @@ function renderList() {
 
         if (cat.type === 'simple') {
             const rec = menuData[cat.dataKey][key] || {};
+            const noodleImg = (currentTab === '麵種' && typeof rec.img === 'string') ? rec.img.trim() : '';
+            const thumb = noodleImg
+                ? `<img class="item-thumb" src="${noodleImg.replace(/"/g, '%22')}" style="object-fit:cover;">`
+                : `<div class="item-thumb" style="display:flex;align-items:center;justify-content:center;font-size:1.4rem;">${cat.icon}</div>`;
             return `<div class="item-card">
                 ${orderBtns}
-                <div class="item-thumb" style="display:flex;align-items:center;justify-content:center;font-size:1.4rem;">${cat.icon}</div>
+                ${thumb}
                 <div class="item-info">
                     <div class="item-name">${key}</div>
                     <div class="item-sub">${rec.en || ''}</div>
@@ -1882,13 +1895,30 @@ function openForm(key) {
     document.getElementById('f-ratio-wrap').style.display = isAddon ? 'block' : 'none';
     document.getElementById('f-unit-wrap').style.display = isAddon ? 'block' : 'none';
     document.getElementById('f-price-row').style.display = isSimple ? 'none' : 'flex';
-    document.getElementById('f-img-section').style.display = isSimple ? 'none' : 'block';
+    const isNoodleType = currentTab === '麵種';
+    document.getElementById('f-img-section').style.display = (isSimple && !isNoodleType) ? 'none' : 'block';
+    document.getElementById('f-img-upload-wrap').style.display = isNoodleType ? 'block' : 'none';
+    document.getElementById('f-img-label').innerText = isNoodleType ? '麵種相片（上傳或圖片網址）' : '圖片網址';
+    document.getElementById('f-img-hint').innerText = isNoodleType ? '上傳相片會優先使用；如改用圖片網址，貼上網址即可。清除並儲存後，前台會顯示 🍜 佔位。' : '推薦用 https://ibb.co 上傳圖片後貼連結；留空則前台顯示跑馬燈文字';
+    pendingUploadedImg = '';
+    document.getElementById('f-img-file').value = '';
 
     if (key) {
         if (isSimple) {
             const rec = menuData[cat.dataKey][key] || {};
             document.getElementById('f-zh').value = key;
             document.getElementById('f-en').value = rec.en || '';
+            if (isNoodleType) {
+                const savedImg = typeof rec.img === 'string' ? rec.img.trim() : '';
+                if (savedImg.startsWith('data:image/')) {
+                    pendingUploadedImg = savedImg;
+                    document.getElementById('f-img').value = '';
+                    document.getElementById('f-img').placeholder = '已上傳相片（可重新上傳或貼網址取代）';
+                } else {
+                    document.getElementById('f-img').value = savedImg;
+                    document.getElementById('f-img').placeholder = 'https://...';
+                }
+            }
         } else {
             const nm = menuData.items[key] || {};
             document.getElementById('f-zh').value = nm.zh || key;
@@ -1911,6 +1941,7 @@ function openForm(key) {
         document.getElementById('f-en').value = '';
         document.getElementById('f-price').value = '';
         document.getElementById('f-img').value = '';
+        document.getElementById('f-img').placeholder = 'https://...';
         document.getElementById('f-ratio').value = 1;
         document.getElementById('f-unit-zh').value = '';
         document.getElementById('f-unit-en').value = '';
@@ -1923,9 +1954,52 @@ function openForm(key) {
 function closeForm() { document.getElementById('formModal').style.display = 'none'; }
 
 function updatePreview() {
-    const url = document.getElementById('f-img').value.trim();
+    const url = pendingUploadedImg || document.getElementById('f-img').value.trim();
     const img = document.getElementById('previewImg');
-    if (url) { img.src = url; img.style.display = 'block'; } else { img.style.display = 'none'; }
+    if (url) { img.src = url; img.style.display = 'block'; } else { img.removeAttribute('src'); img.style.display = 'none'; }
+}
+
+function onImgUrlInput() {
+    if (document.getElementById('f-img').value.trim()) pendingUploadedImg = '';
+    updatePreview();
+}
+
+function clearFormPhoto() {
+    pendingUploadedImg = '';
+    document.getElementById('f-img').value = '';
+    document.getElementById('f-img').placeholder = 'https://...';
+    document.getElementById('f-img-file').value = '';
+    updatePreview();
+    toast('已清除相片，按儲存後生效');
+}
+
+/* ver2.15.0：麵種相片直接上傳。只置中裁正方形＋縮至最多 600×600，不加濾鏡、不調色，
+   轉成 JPEG data URL 存入 menu/noodleTypes/{麵種}/img，index.html 會即時讀取。 */
+async function onNoodlePhotoSelected(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    if (!file.type || !file.type.startsWith('image/')) { toast('請選擇圖片檔案'); input.value = ''; return; }
+    try {
+        const bitmap = await createImageBitmap(file);
+        const side = Math.min(bitmap.width, bitmap.height);
+        const sx = Math.floor((bitmap.width - side) / 2);
+        const sy = Math.floor((bitmap.height - side) / 2);
+        const outSide = Math.min(600, side);
+        const canvas = document.createElement('canvas');
+        canvas.width = outSide; canvas.height = outSide;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, outSide, outSide);
+        if (bitmap.close) bitmap.close();
+        pendingUploadedImg = canvas.toDataURL('image/jpeg', 0.82);
+        document.getElementById('f-img').value = '';
+        document.getElementById('f-img').placeholder = '已選新相片（按儲存後更新）';
+        updatePreview();
+        toast('✓ 相片已選好，按儲存後更新 index.html');
+    } catch (err) {
+        toast('相片讀取失敗：' + err.message);
+    } finally {
+        input.value = '';
+    }
 }
 
 async function saveItem() {
@@ -1939,6 +2013,8 @@ async function saveItem() {
         price = parseFloat(document.getElementById('f-price').value);
         img = document.getElementById('f-img').value.trim();
         if (isNaN(price)) return toast('請輸入正確的價錢');
+    } else if (currentTab === '麵種') {
+        img = pendingUploadedImg || document.getElementById('f-img').value.trim();
     }
 
     const key = editingKey || zh;   
@@ -1954,6 +2030,7 @@ async function saveItem() {
     try {
         if (cat.type === 'simple') {
             const payload = { en };
+            if (currentTab === '麵種') payload.img = img || '';
             if (isNewItem) payload.order = newOrder;
             await patchPath(`/menu/${cat.dataKey}/${encodeURIComponent(key)}`, payload);
         } else if (cat.type === 'addon') {
