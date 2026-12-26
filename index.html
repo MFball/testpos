@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.33 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.34 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -63,7 +63,7 @@
 
     /* ── 主區：左側清單 + 右側面板 ── */
     #main-row { flex: 1; display: flex; overflow: hidden; }
-    #side-list { width: 20%; min-width: 108px; max-width: 200px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-right: 2px solid #eee; background: #fafafa; flex-shrink: 0; padding-bottom: calc(270px + env(safe-area-inset-bottom)); }
+    #side-list { width: 20%; min-width: 108px; max-width: 200px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-right: 2px solid #eee; background: #fafafa; flex-shrink: 0; padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
     .side-loop-divider { text-align: center; font-size: 0.62rem; color: #999; padding: 10px 4px; background: #eee; border-top: 1px dashed #ccc; border-bottom: 1px dashed #ccc; line-height: 1.3; }
     .side-item { display: block; width: 100%; text-align: left; padding: 14px 10px; border: none; border-bottom: 1px solid #eee; background: #fff; }
     .side-item-soldout { opacity: 0.5; background: #f7f7f7; }
@@ -73,7 +73,7 @@
 
     #panel { flex: 1; overflow-y: auto; padding: 16px 16px 20px 16px; background: #fff; position: relative; }
     /* ✅ ver5.9.5：底部操作列改兩行後變高了，這裡的預留空間跟著加高，避免最後一項被擋住 */
-    #panel::after { content: ''; display: block; height: 270px; }
+    #panel::after { content: ''; display: block; height: 150px; }
 
     .empty-hint { text-align: center; color: #999; padding: 60px 20px; font-size: 1.05rem; line-height: 1.8; }
 
@@ -169,8 +169,10 @@
     .hot-order-btn { background: var(--hot); color: #fff; border: none; padding: 9px 16px; border-radius: 10px; font-weight: 900; font-size: 0.85rem; white-space: nowrap; }
 
     /* ── 底部固定操作列 ── */
-    #bottombar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)) 14px; box-shadow: 0 -6px 16px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 6px; z-index: 500; }
-    #bottombar-buttons { display: flex; align-items: center; gap: 8px; width: 100%; }
+    #bottombar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)) 10px; box-shadow: 0 -6px 16px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 5px; z-index: 500; }
+    /* ✅ ver5.9.34：五個掣一列過，唔換行 */
+    #bottombar-buttons { display: flex; align-items: center; gap: 6px; width: 100%; flex-wrap: nowrap; }
+    #bottombar-buttons .bb-btn { min-width: 0; padding: 12px 2px; font-size: 0.92rem; }
     /* ✅ ver5.9.5：iPhone X 這種比較窄的機型，原本 4 顆按鈕擠在同一行，
        「確認送出」會被擠出畫面外看不到。改成兩行：
        第一行 清空/購物車/不收據，第二行 確認送出 自己獨占一整行。 */
@@ -179,10 +181,10 @@
     #cart-summary-mini { font-weight: 900; font-size: 1rem; white-space: nowrap; background: #fff3e0; border: 2px solid var(--hot); border-radius: 12px; padding: 12px 14px; color: #222; }
     #cart-summary-mini span#cart-total-sum { color: var(--price-tag); font-size: 1.2rem; }
     /* ✅ ver5.9.33：已選項目＋合共大字條（撳一下睇明細） */
-    #selected-strip { display:flex; align-items:center; gap:10px; width:100%; box-sizing:border-box; text-align:left; background:#fff8e1; border:3px solid #ffb300; border-radius:14px; padding:8px 14px; cursor:pointer; }
-    #selected-items { flex:1; min-width:0; font-weight:900; font-size:1rem; color:#333; line-height:1.35; word-break:break-word; }
-    #selected-total { flex-shrink:0; text-align:right; font-weight:900; color:#7a4a00; font-size:0.85rem; line-height:1.15; }
-    #selected-total #cart-total-sum { display:block; color:#d32f2f; font-size:1.9rem; }
+    #selected-strip { display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box; text-align:left; background:#fff8e1; border:2px solid #ffb300; border-radius:10px; padding:5px 10px; cursor:pointer; }
+    #selected-items { flex:1; min-width:0; font-weight:900; font-size:0.88rem; color:#333; line-height:1.25; word-break:break-word; }
+    #selected-total { flex-shrink:0; text-align:right; font-weight:900; color:#7a4a00; font-size:0.78rem; line-height:1.15; white-space:nowrap; }
+    #selected-total #cart-total-sum { color:#d32f2f; font-size:1.35rem; }
     .cz-title-row { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
     .cz-qty { display:flex; align-items:center; gap:8px; background:#fff3e0; border:2px solid var(--hot); border-radius:12px; padding:4px 8px; }
     .cz-qty-label { font-weight:900; font-size:0.9rem; white-space:nowrap; }
@@ -385,7 +387,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.33</span>
+        <span id="version-tag">v5.9.34</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -512,16 +514,13 @@
             <span id="selected-items">未選項目</span>
             <span id="selected-total">🛒 <span id="cart-count">0</span>項 合共$<span id="cart-total-sum">0.00</span></span>
         </button>
+        <!-- ✅ ver5.9.34：五個掣一列過，標籤縮短，意思不變 -->
         <div id="bottombar-buttons">
             <button class="bb-btn" style="background:var(--price-tag); flex:0.7;" onclick="clearWholeOrder()">❌ 清空</button>
             <button class="bb-btn" style="background:#607d8b; flex:0.9;" onclick="handleNoReceipt()">🚫 不收據</button>
-            <!-- ✅ ver5.9.33：同簡易頁一樣嘅 PayNow（印廚房單＋跳 PayNow QR） -->
             <button class="bb-btn" id="cart-paynow-btn" style="background:#00796b; flex:1.1;" onclick="cartPrint(false,{payNow:true})">💳 PayNow</button>
-        </div>
-        <div id="bottombar-row2" style="gap:8px;">
-            <!-- ✅ ver5.9.33：兩個列印選擇講清楚 -->
-            <button class="bb-btn" id="cart-kitchen-btn" style="background:#ef6c00; flex:1;" onclick="cartPrint(false)">👨‍🍳 廚房單（不印銀碼）</button>
-            <button class="bb-btn" id="printBtn" style="background:var(--primary); flex:1.2;" onclick="confirmSubmitPrompt()">🧾 確認送出（印銀碼＋合共）</button>
+            <button class="bb-btn" id="cart-kitchen-btn" style="background:#ef6c00; flex:1;" title="廚房單（不印銀碼）" onclick="cartPrint(false)">👨‍🍳 廚房單</button>
+            <button class="bb-btn" id="printBtn" style="background:var(--primary); flex:1.2;" title="確認送出（印銀碼＋合共）" onclick="confirmSubmitPrompt()">🧾 確認送出</button>
         </div>
         <div id="cart-promo-tag"></div>
     </div>
