@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - 廚房接單 Ver 1.7.0</title>
+<title>Million FishBall Noodle - 廚房接單 Ver 1.7.1</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025;
@@ -62,7 +62,7 @@
 <div id="app">
     <div id="topbar">
         <div id="topbar-row1">
-            <div id="shop-title">🍳 廚房接單 <span id="kitchen-version-tag" style="font-size:0.65rem; font-weight:900; color:#999;">v1.6.3</span></div>
+            <div id="shop-title">🍳 廚房接單 <span id="kitchen-version-tag" style="font-size:0.65rem; font-weight:900; color:#999;">v1.7.1</span></div>
             <div id="listen-status" class="status-pill status-bad"><span class="dot"></span><span id="listen-status-text">連線中...</span></div>
         </div>
         <div id="topbar-row2">
@@ -311,6 +311,8 @@
         const hasStructuredLines = Array.isArray(order.lines) && order.lines.length > 0;
 
         const isTakeaway = order.isTakeaway === true || order.isTakeaway === 'true';
+        /* ✅ ver1.7.1：混合單（有食有包）先逐項標【食】/【包】；全食/全包維持原本列印唔加逐項標籤 */
+        const isMixedDining = hasStructuredLines && order.lines.some(item => item.isTakeaway === true) && order.lines.some(item => item.isTakeaway !== true);
 
         const blocks = [];
         let y = 20;
@@ -352,7 +354,8 @@
         const itemCount = hasStructuredLines ? order.lines.length : 0;
         if (hasStructuredLines) {
             order.lines.forEach((item, index) => {
-                blocks.push({ text: `${item.name} (${item.qty}${item.unit || ''})`, font: `bold ${bodyPx}px sans-serif`, color: 'black', y });
+                const diningLabel = isMixedDining ? (printLang === 'zh' ? (item.isTakeaway ? ' 【包】' : ' 【食】') : (item.isTakeaway ? ' [TAKEAWAY]' : ' [DINE-IN]')) : '';
+                blocks.push({ text: `${item.name} (${item.qty}${item.unit || ''})${diningLabel}`, font: `bold ${bodyPx}px sans-serif`, color: 'black', y });
                 y += bodyPx + (cfg.gapWithinItem ?? 8);
                 if (item.options) {
                     blocks.push({ text: item.options, font: `bold ${bodyPx}px sans-serif`, color: 'black', y });
@@ -363,10 +366,6 @@
                         blocks.push({ text: sub, font: `bold ${notePx}px sans-serif`, color: '#c0392b', y });
                         y += notePx + 6;
                     });
-                }
-                if (item.isTakeaway && !isTakeaway) {
-                    blocks.push({ text: printLang === 'zh' ? '🥡(外賣)' : '🥡(TAKEAWAY)', font: `bold ${notePx}px sans-serif`, color: '#3949ab', y });
-                    y += notePx + 6;
                 }
                 if (index < itemCount - 1) {
                     y += (cfg.gapBetweenItems ?? 8);
@@ -420,7 +419,9 @@
             y += 42 + (cfg.gapBeforeTag ?? 20);
         }
 
-        const tagText = isTakeaway
+        const tagText = isMixedDining
+            ? (printLang === 'zh' ? '🍽🥡 食＋包' : '🍽🥡 DINE-IN + TAKEAWAY')
+            : isTakeaway
             ? (printLang === 'zh' ? '🥡 外賣 / 打包' : '🥡 TAKEAWAY')
             : (printLang === 'zh' ? '🍽 堂食' : '🍽 DINE-IN');
         blocks.push({ text: tagText, font: `bold ${tagPx}px sans-serif`, color: isTakeaway ? '#3949ab' : '#1b5e20', y });

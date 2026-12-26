@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.31 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.32 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -375,7 +375,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.31</span>
+        <span id="version-tag">v5.9.32</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -1256,12 +1256,14 @@
                跟送單當下選的語言一致，而不是永遠只有中文。 */
             const cloudPrintLang = last.printLang || 'zh';
             const nameOf = k => (dictionary.items[k] && dictionary.items[k][cloudPrintLang]) ? dictionary.items[k][cloudPrintLang] : k;
+            const isMixedDining = (last.items || []).some(item => item.isTakeaway === true) && (last.items || []).some(item => item.isTakeaway !== true);
             const summaryParts = (last.items || []).map(item => {
                 const name = nameOf(item.mainKey);
                 const size = nameOf(item.sizeKey);
                 const noodle = item.noodleKey && item.noodleKey !== '湯品' ? nameOf(item.noodleKey) : '';
                 const sauces = (item.sauceKeys || []).map(nameOf);
-                const nameLine = `${name} (${item.qty}${cloudPrintLang === 'zh' ? '份' : 'qty'})`;
+                const diningLabel = isMixedDining ? (cloudPrintLang === 'zh' ? (item.isTakeaway ? ' 【包】' : ' 【食】') : (item.isTakeaway ? ' [TAKEAWAY]' : ' [DINE-IN]')) : '';
+                const nameLine = `${name} (${item.qty}${cloudPrintLang === 'zh' ? '份' : 'qty'})${diningLabel}`;
                 const noodleSauceLine = [`[${size}]`, noodle, ...sauces].filter(Boolean).join(' ');
 
                 const subLines = [];
@@ -1777,6 +1779,8 @@
 
         const getName = key => (dictionary.items[key] && dictionary.items[key][printLang]) ? dictionary.items[key][printLang] : (key || '');
         const isAllTakeaway = cart.length > 0 && cart.every(item => item.isTakeaway === true);
+        /* ✅ ver5.9.32：混合單（有食有包）先逐項標【食】/【包】；全食/全包維持原本列印唔加逐項標籤 */
+        const isMixedDining = cart.some(item => item.isTakeaway === true) && cart.some(item => item.isTakeaway !== true);
 
         const cmds = [];
         let y = topMargin;
@@ -1805,7 +1809,8 @@
             if (item.noExtraKeys && item.noExtraKeys.length) notes.push((printLang === 'zh' ? '不要：' : 'No: ') + item.noExtraKeys.map(getName).join('、'));
 
             const mainPx = printLang === 'en' ? Math.round(bodyPx * 1.1) : Math.round(bodyPx * 1.3);
-            cmds.push({ text: `${getName(item.mainKey)} (${item.qty}${unit})`, font: `bold ${mainPx}px sans-serif`, y });
+            const diningLabel = isMixedDining ? (printLang === 'zh' ? (item.isTakeaway ? ' 【包】' : ' 【食】') : (item.isTakeaway ? ' [TAKEAWAY]' : ' [DINE-IN]')) : '';
+            cmds.push({ text: `${getName(item.mainKey)} (${item.qty}${unit})${diningLabel}`, font: `bold ${mainPx}px sans-serif`, y });
             /* ✅ ver5.9.4：本機列印（藍牙）之前只在小小的 [大] 字裡標示大份，太不明顯，
                忙碌時容易漏看，要靠人手拿螢光筆另外圈起來。現在補上跟雲端／廚房單
                （buildReceiptLayout）同一套「大」黑底白字圓形徽章，畫在品項名稱這一行
@@ -1853,7 +1858,9 @@
             y += gapBeforeTag;
         }
 
-        const tagText = isAllTakeaway
+        const tagText = isMixedDining
+            ? (printLang === 'zh' ? '🍽🥡 食＋包' : '🍽🥡 DINE-IN + TAKEAWAY')
+            : isAllTakeaway
             ? (printLang === 'zh' ? '🥡 外賣 / 打包' : '🥡 TAKEAWAY')
             : (printLang === 'zh' ? '🍽 堂食' : '🍽 DINE-IN');
         cmds.push({ text: tagText, font: `bold ${tagPx}px sans-serif`, color: isAllTakeaway ? '#3949ab' : '#1b5e20', y });
@@ -1984,6 +1991,7 @@
         cmds.push({ type:'text', text:'--------------------------------------------------------------', font:'bold 20px sans-serif', x:centerX, y, align:'center' });
         y += 20 + 20;
 
+        const isMixedDining = cartData.some(item => item.isTakeaway === true) && cartData.some(item => item.isTakeaway !== true);
         cartData.forEach(item => {
             const getName = (k) => (dictionary.items[k] && dictionary.items[k][printLang]) ? dictionary.items[k][printLang] : k;
             const unit = item.category === '湯' ? (printLang==='zh'?'碗':'bowl')
@@ -1992,17 +2000,14 @@
             const displayQty = item.category === '小食' ? (item.qty * getItemRatio(item.mainKey)) : item.qty;
 
             const thisMainPx = printLang === 'en' ? Math.round(mainItemPx * 0.86) : mainItemPx;
-            cmds.push({ type:'text', text:`${getName(item.mainKey)} (${displayQty}${unit})`, font:`bold ${thisMainPx}px sans-serif`, x:centerX, y, align:'center', maxW });
+            const diningLabel = isMixedDining ? (printLang === 'zh' ? (item.isTakeaway ? ' 【包】' : ' 【食】') : (item.isTakeaway ? ' [TAKEAWAY]' : ' [DINE-IN]')) : '';
+            cmds.push({ type:'text', text:`${getName(item.mainKey)} (${displayQty}${unit})${diningLabel}`, font:`bold ${thisMainPx}px sans-serif`, x:centerX, y, align:'center', maxW });
 
             if (item.sizeKey === '大的') {
                 cmds.push({ type:'circleBadge', cx:550, cy:y+20, r:26, label:'大' });
             }
             y += 60;
 
-            if (item.isTakeaway && !isAllTakeaway) {
-                cmds.push({ type:'text', text: printLang === 'zh' ? '🥡(外賣)' : '🥡(TAKEAWAY)', font:'bold 34px sans-serif', x:568, y, align:'right' });
-                y += 62;
-            }
 
             if (item.category !== '小食') {
                 cmds.push({ type:'text', text:`[${getName(item.sizeKey).replace('的','')}] ${item.noodleKey==='湯品'?'':getName(item.noodleKey)} ${item.sauceKeys.map(k=>getName(k)).join(',')}`, font:'bold 30px sans-serif', x:centerX, y, align:'center', maxW });
