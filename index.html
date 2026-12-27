@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.37 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.38 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -63,7 +63,7 @@
 
     /* ── 主區：左側清單 + 右側面板 ── */
     #main-row { flex: 1; display: flex; overflow: hidden; }
-    #side-list { width: 25%; flex: 0 0 25%; /* ✅ ver5.9.37：左側選擇列佔整體畫面25% */ overflow-y: auto; -webkit-overflow-scrolling: touch; border-right: 2px solid #eee; background: #fafafa; flex-shrink: 0; padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+    #side-list { width: 15%; flex: 0 0 15%; /* ✅ ver5.9.38：左側選擇列佔整體畫面15% */ overflow-y: auto; -webkit-overflow-scrolling: touch; border-right: 2px solid #eee; background: #fafafa; flex-shrink: 0; padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
     .side-loop-divider { text-align: center; font-size: 0.62rem; color: #999; padding: 10px 4px; background: #eee; border-top: 1px dashed #ccc; border-bottom: 1px dashed #ccc; line-height: 1.3; }
     .side-item { display: block; width: 100%; text-align: left; padding: 14px 10px; border: none; border-bottom: 1px solid #eee; background: #fff; }
     .side-item-soldout { opacity: 0.5; background: #f7f7f7; }
@@ -118,6 +118,7 @@
     .sauce-pm { border: none; background: #f5f5f5; font-size: 1.5rem; font-weight: 900; line-height: 1; padding: 10px 0; color: #555; }
     .sauce-pm.sel { background: var(--primary); color: #fff; }
     .sauce-strip-name { flex: 1; border: none; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 2px; color: #333; }
+    .sauce-strip-name .nm.long { font-size: 0.92rem; letter-spacing: 1px; }
     .sauce-strip-name .nm { writing-mode: vertical-rl; text-orientation: upright; font-size: 1.15rem; font-weight: 900; letter-spacing: 2px; }
     .sauce-strip-name .st { font-size: 0.72rem; font-weight: 900; color: #999; }
     .sauce-strip.on .sauce-strip-name .st { color: var(--primary); }
@@ -372,7 +373,7 @@
         .icon-btn { width: 34px; height: 34px; font-size: 0.9rem; }
         #cat-tabs { order: 3; flex-basis: 100%; width: 100%; gap: 5px; }
         .cat-tab { padding: 9px 8px; font-size: 0.78rem; border-radius: 9px; }
-        #side-list { width: 25%; flex: 0 0 25%; }
+        #side-list { width: 15%; flex: 0 0 15%; }
         .side-item { padding: 11px 6px; }
         .side-item .nm { font-size: 0.8rem; }
         .side-item .pr { font-size: 0.7rem; }
@@ -408,7 +409,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.37</span>
+        <span id="version-tag">v5.9.38</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -2565,24 +2566,27 @@
             </div></div>`;
 
             {
-                /* ✅ ver5.9.37：醬料直條（手繪圖）辣/茄甜/黑/白/醋，上+＝多、下-＝少、中間名開關；右邊湯/分湯；三味保留細掣 */
-                const strips = [['辣椒','辣'],['茄汁','茄/甜'],['黑醬油','黑'],['白醬青','白'],['醋','醋']];
+                /* ✅ ver5.9.37：醬料直條（手繪圖）辣/茄甜/黑/白/醋，上+＝多、下-＝少、中間名開關；右邊湯/分湯；三味直條無+/-（ver5.9.38） */
+                const strips = [['辣椒','辣'],['茄汁','茄汁/不辣'],['黑醬油','黑'],['白醬青','白'],['醋','醋']];
                 const stripHtml = strips.map(([base, short]) => {
                     const lvl = t.sauceKeys.includes(base + ' 多') ? '多' : (t.sauceKeys.includes(base + ' 少') ? '少' : (t.sauceKeys.includes(base) ? '正常' : ''));
                     return `<div class="sauce-strip ${lvl ? 'on' : ''}">
                         <button class="sauce-pm ${lvl==='多'?'sel':''}" onclick="setTempSauceLevel('${base}','多')" title="${base} 多">+</button>
-                        <button class="sauce-strip-name" onclick="toggleTempSauceBase('${base}')"><span class="nm">${userLang==='zh' ? short : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>
+                        <button class="sauce-strip-name" onclick="toggleTempSauceBase('${base}')"><span class="nm ${short.length>2?'long':''}">${userLang==='zh' ? short : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>
                         <button class="sauce-pm ${lvl==='少'?'sel':''}" onclick="setTempSauceLevel('${base}','少')" title="${base} 少">−</button>
                     </div>`;
                 }).join('');
+                /* ✅ ver5.9.38：三味同黑/白/醋一樣直條，唔使+/-，撳中間開關，狀態顯示保留 */
+                const sanweiHtml = `<div class="sauce-strip ${t.sauceKeys.includes('三味')?'on':''}">
+                        <button class="sauce-strip-name" onclick="toggleTempSauce('三味')"><span class="nm">${userLang==='zh' ? '三味' : getItemName('三味')}</span><span class="st">${t.sauceKeys.includes('三味')?'正常':'—'}</span></button>
+                    </div>`;
                 html += `<div class="section"><div class="section-label">🌶 ${userLang==='zh'?'醬料（+ 多 / − 少，再撳取消）':'Sauce (+ more / − less)'}</div>
-                <div class="sauce-strip-row">${stripHtml}
+                <div class="sauce-strip-row">${stripHtml}${sanweiHtml}
                     <div class="sauce-soup-col">
                         <button class="${t.sauceKeys.includes('湯')?'selected':''}" onclick="toggleTempSauce('湯')">${getItemName('湯')}</button>
                         <button class="${t.sauceKeys.includes('分湯')?'selected':''}" onclick="toggleTempSauce('分湯')">${getItemName('分湯')}</button>
                     </div>
                 </div>
-                <div class="chip-row" style="margin-top:8px;"><button class="chip ${t.sauceKeys.includes('三味')?'selected':''}" onclick="toggleTempSauce('三味')">${getItemName('三味')}</button></div>
                 </div>`;
             }
 
