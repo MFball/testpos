@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.41 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.42 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -426,7 +426,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.41</span>
+        <span id="version-tag">v5.9.42</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -2592,26 +2592,15 @@
 
             {
                 /* ✅ ver5.9.37：醬料直條（手繪圖）辣/茄甜/黑/白/醋，上+＝多、下-＝少、中間名開關；右邊湯/分湯；三味直條無+/-（ver5.9.38） */
-                const strips = [['辣椒','辣'],['茄汁','茄汁/不辣'],['黑醬油','黑'],['白醬青','白'],['醋','醋']];
-                const stripHtml = strips.map(([base, short]) => {
+                const stripHtml = getSauceButtons().map(b => {
+                    const base = b.name;
                     const lvl = t.sauceKeys.includes(base + ' 多') ? '多' : (t.sauceKeys.includes(base + ' 少') ? '少' : (t.sauceKeys.includes(base) ? '正常' : ''));
-                    return `<div class="sauce-strip ${lvl ? 'on' : ''}">
-                        <button class="sauce-pm ${lvl==='多'?'sel':''}" onclick="setTempSauceLevel('${base}','多')" title="${base} 多">+</button>
-                        <button class="sauce-strip-name" onclick="toggleTempSauceBase('${base}')"><span class="nm ${short.length>2?'long':''}">${userLang==='zh' ? short : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>
-                        <button class="sauce-pm ${lvl==='少'?'sel':''}" onclick="setTempSauceLevel('${base}','少')" title="${base} 少">−</button>
-                    </div>`;
+                    const style = `flex:${b.scale/100} 1 ${Math.round(b.scale*0.62)}px; background:${b.bg};`;
+                    const nameBtn = `<button class="sauce-strip-name" onclick="${b.pm ? `toggleTempSauceBase('${base}')` : `toggleTempSauce('${base}')`}"><span class="nm" style="font-size:${b.fontSize}px;">${userLang==='zh' ? b.label : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>`;
+                    return `<div class="sauce-strip ${lvl ? 'on' : ''}" style="${style}">${b.pm ? `<button class="sauce-pm ${lvl==='多'?'sel':''}" onclick="setTempSauceLevel('${base}','多')" title="${base} 多">+</button>${nameBtn}<button class="sauce-pm ${lvl==='少'?'sel':''}" onclick="setTempSauceLevel('${base}','少')" title="${base} 少">−</button>` : nameBtn}</div>`;
                 }).join('');
-                /* ✅ ver5.9.38：三味同黑/白/醋一樣直條，唔使+/-，撳中間開關，狀態顯示保留 */
-                const sanweiHtml = `<div class="sauce-strip ${t.sauceKeys.includes('三味')?'on':''}">
-                        <button class="sauce-strip-name" onclick="toggleTempSauce('三味')"><span class="nm">${userLang==='zh' ? '三味' : getItemName('三味')}</span><span class="st">${t.sauceKeys.includes('三味')?'正常':'—'}</span></button>
-                    </div>`;
                 html += `<div class="section"><div class="section-label">🌶 ${userLang==='zh'?'醬料（+ 多 / − 少，再撳取消）':'Sauce (+ more / − less)'}</div>
-                <div class="sauce-strip-row">${stripHtml}${sanweiHtml}
-                    <div class="sauce-soup-col">
-                        <button class="${t.sauceKeys.includes('湯')?'selected':''}" onclick="toggleTempSauce('湯')">${getItemName('湯')}</button>
-                        <button class="${t.sauceKeys.includes('分湯')?'selected':''}" onclick="toggleTempSauce('分湯')">${getItemName('分湯')}</button>
-                    </div>
-                </div>
+                <div class="sauce-strip-row" style="flex-wrap:wrap;">${stripHtml}</div>
                 </div>`;
             }
 
@@ -2683,13 +2672,13 @@
        3. 唯一例外：一開始「還沒被動過的預設辣椒」，點選別的醬料會直接取代掉它；
           只要動過一次，之後全部都是自由多選。
        日後想新增互斥醬料，把 key 加進 EXCLUSIVE_SAUCES 就好。 */
-    const EXCLUSIVE_SAUCES = ['湯', '分湯'];
+    const EXCLUSIVE_SAUCES = ['湯', '分湯']; /* ver5.9.42 實際互斥清單讀後台，見 exclusiveSauces() */
     function toggleTempSauce(k) {
         const wasSelected = tempItem.sauceKeys.includes(k);
-        if (EXCLUSIVE_SAUCES.includes(k)) {
+        if (exclusiveSauces().includes(k)) {
             tempItem.sauceKeys = wasSelected ? [] : [k];
         } else {
-            const wasExclusiveActive = tempItem.sauceKeys.some(x => EXCLUSIVE_SAUCES.includes(x));
+            const wasExclusiveActive = tempItem.sauceKeys.some(x => exclusiveSauces().includes(x));
             if (wasExclusiveActive) tempItem.sauceKeys = [];
 
             const isUntouchedDefault = !wasExclusiveActive && tempItem.sauceKeys.length === 1 && tempItem.sauceKeys[0] === '辣椒' && k !== '辣椒';
@@ -2708,7 +2697,7 @@
         tempItem.sauceKeys = tempItem.sauceKeys.filter(x => x !== base && x !== base + ' 多' && x !== base + ' 少');
     }
     function sauceStripPrepare(base) {
-        if (tempItem.sauceKeys.some(x => EXCLUSIVE_SAUCES.includes(x))) tempItem.sauceKeys = [];
+        if (tempItem.sauceKeys.some(x => exclusiveSauces().includes(x))) tempItem.sauceKeys = [];
         if (base !== '辣椒' && tempItem.sauceKeys.length === 1 && tempItem.sauceKeys[0] === '辣椒') tempItem.sauceKeys = [];
     }
     function setTempSauceLevel(base, level) {
@@ -3008,7 +2997,7 @@
        最下方兩顆列印鈕：🧾「列印」＝含金額（給客人收據）；👨‍🍳「廚房單」＝不印任何金額（最右邊，給廚房）。 */
     let easyCards = null, easyCardsSig = '', easyBusy = false;
     let receiptHidePrice = false;   // true 時，收據不印任何金額（品項金額、外賣附加費、原價、折扣、TOTAL 全部省略）
-    const EASY_EXCLUSIVE = ['湯', '分湯'];   // 跟客製化面板一樣：湯／分湯不能跟乾的醬料並存
+    const EASY_EXCLUSIVE = ['湯', '分湯']; /* ver5.9.42 用 exclusiveSauces() */   // 跟客製化面板一樣：湯／分湯不能跟乾的醬料並存
     /* ✅ ver5.9.16：簡易頁的項目清單與樣式改成讀主理員後台「⚡ 簡易設定」（雲端 /easyConfig）。
        只在開機和按 🔄 時讀一次（不輪詢）；沒設定過、或讀取失敗時，沿用原本的預設：所有麵食→所有湯品，每款 2 張卡片。 */
     const EASY_URL = "https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app/easyConfig.json";
@@ -3032,6 +3021,23 @@
         } catch (e) { /* 讀取失敗就沿用預設 */ }
         applyEasyStyle();
     }
+
+    /* 🌶 ver5.9.42：醬料按鈕讀後台「醬料按鈕」設定（easyConfig.sauceButtons），無設定用預設八粒 */
+    const SAUCE_BTN_DEFAULT = [
+        {name:'辣椒',label:'辣',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
+        {name:'茄汁',label:'茄汁/不辣',bg:'#ffffff',scale:100,fontSize:15,pm:true,exclusive:false},
+        {name:'黑醬油',label:'黑',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
+        {name:'白醬青',label:'白',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
+        {name:'醋',label:'醋',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
+        {name:'三味',label:'三味',bg:'#ffffff',scale:100,fontSize:18,pm:false,exclusive:false},
+        {name:'湯',label:'湯',bg:'#ffffff',scale:100,fontSize:18,pm:false,exclusive:true},
+        {name:'分湯',label:'分湯',bg:'#ffffff',scale:100,fontSize:18,pm:false,exclusive:true}
+    ];
+    function getSauceButtons(){
+        const cloud = easyConfigCloud && Array.isArray(easyConfigCloud.sauceButtons) && easyConfigCloud.sauceButtons.length ? easyConfigCloud.sauceButtons : SAUCE_BTN_DEFAULT;
+        return cloud.map(x=>({name:String(x.name||'').trim(),label:String(x.label||x.name||'').trim(),bg:x.bg||'#ffffff',scale:Math.max(40,Math.min(250,parseInt(x.scale)||100)),fontSize:Math.max(10,Math.min(40,parseInt(x.fontSize)||18)),pm:!!x.pm,exclusive:!!x.exclusive})).filter(b=>b.name);
+    }
+    function exclusiveSauces(){ const l=getSauceButtons().filter(b=>b.exclusive).map(b=>b.name); return l.length?l:['湯','分湯']; }
     function hexToRgba(hex, pct) {
         const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex;
         const n = parseInt(m[1], 16);
@@ -3127,7 +3133,7 @@
     function easyOpts(list, cur) { return list.map(([v, label]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${label}</option>`).join(''); }
     /* 「加醬料」可選的內容：一定有「無」，其餘是乾的醬料（排除湯/分湯，也排除跟第一個醬料重複的） */
     function easySauce2List(c) {
-        return [['', userLang === 'zh' ? '無' : 'None'], ...config.sauces.filter(k => !EASY_EXCLUSIVE.includes(k) && k !== c.sauce).map(k => [k, getItemName(k)])];
+        return [['', userLang === 'zh' ? '無' : 'None'], ...config.sauces.filter(k => !exclusiveSauces().includes(k) && k !== c.sauce).map(k => [k, getItemName(k)])];
     }
     function easyCardHtml(c, i, removable) {
         const zh = userLang === 'zh';
@@ -3499,29 +3505,20 @@
         document.getElementById('easy-sauce-modal').style.display = 'flex';
     }
     function closeEasySauce() { document.getElementById('easy-sauce-modal').style.display = 'none'; easySauceTarget = -1; }
-    function easySauceBox(base, label, big) {
-        const c = easyCards[easySauceTarget], list = c.sauces || [];
+    function easySauceBox(b, big) {
+        const base = b.name, c = easyCards[easySauceTarget], list = c.sauces || [];
         const lvl = list.includes(base + ' 多') ? '多' : (list.includes(base + ' 少') ? '少' : (list.includes(base) ? '正常' : ''));
-        return `<div class="easy-sauce-box ${big ? 'easy-sauce-big' : ''} ${lvl ? 'on' : ''}">
-            <button class="easy-sauce-pm ${lvl==='多'?'sel':''}" onclick="easySauceLevel('${base}','多')" title="${base} 多">+</button>
-            <button class="easy-sauce-name" onclick="easySauceToggleBase('${base}')"><span>${userLang==='zh' ? label : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>
-            <button class="easy-sauce-pm ${lvl==='少'?'sel':''}" onclick="easySauceLevel('${base}','少')" title="${base} 少">−</button></div>`;
-    }
-    function easySaucePlainBox(key) {
-        const c = easyCards[easySauceTarget], on = (c.sauces || []).includes(key);
-        return `<div class="easy-sauce-box ${on ? 'on' : ''}"><button class="easy-sauce-name" onclick="easySauceToggle('${key}')"><span>${getItemName(key)}</span><span class="st">${on ? '正常' : '—'}</span></button></div>`;
+        const style = `flex:${b.scale/100} 1 ${Math.round(b.scale*1.1)}px; background:${b.bg}; min-height:120px;`;
+        const nameBtn = `<button class="easy-sauce-name" style="font-size:${Math.round(b.fontSize*1.25)}px;" onclick="${b.pm ? `easySauceToggleBase('${base}')` : `easySauceToggle('${base}')`}"><span>${userLang==='zh' ? (b.label===b.name||b.name==='茄汁' ? (b.name==='茄汁'?'茄汁/不辣':b.name) : b.label) : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>`;
+        return `<div class="easy-sauce-box ${big ? 'easy-sauce-big' : ''} ${lvl ? 'on' : ''}" style="${style}">${b.pm ? `<button class="easy-sauce-pm ${lvl==='多'?'sel':''}" onclick="easySauceLevel('${base}','多')" title="${base} 多">+</button>${nameBtn}<button class="easy-sauce-pm ${lvl==='少'?'sel':''}" onclick="easySauceLevel('${base}','少')" title="${base} 少">−</button>` : nameBtn}</div>`;
     }
     function easySauceRows() {
         if (!easyCards[easySauceTarget]) return;
-        document.getElementById('easy-sauce-grid').innerHTML = `<div class="easy-sauce-grid">
-            ${easySauceBox('辣椒','辣椒',true)}${easySauceBox('茄汁','茄汁/不辣',true)}
-            <div class="easy-sauce-col">${easySauceBox('黑醬油','黑醬油')}${easySauceBox('醋','醋')}${easySaucePlainBox('湯')}</div>
-            <div class="easy-sauce-col">${easySauceBox('白醬青','白醬青')}${easySaucePlainBox('三味')}${easySaucePlainBox('分湯')}</div>
-        </div>`;
+        document.getElementById('easy-sauce-grid').innerHTML = `<div class="easy-sauce-grid" style="flex-wrap:wrap;">${getSauceButtons().map((b,i)=>easySauceBox(b,i<2)).join('')}</div>`;
     }
     function easySaucePrepare(base) {
         const c = easyCards[easySauceTarget];
-        if (c.sauces.some(x => EASY_EXCLUSIVE.includes(x))) c.sauces = [];
+        if (c.sauces.some(x => exclusiveSauces().includes(x))) c.sauces = [];
         if (base !== '辣椒' && c.sauces.length === 1 && c.sauces[0] === '辣椒') c.sauces = [];   // 未郁過預設辣椒，揀其他直接取代
     }
     function easySauceClearBase(base) {
@@ -3544,7 +3541,7 @@
     }
     function easySauceToggle(key) {
         const c = easyCards[easySauceTarget]; if (!c) return;
-        if (EASY_EXCLUSIVE.includes(key)) c.sauces = c.sauces.includes(key) ? [] : [key];
+        if (exclusiveSauces().includes(key)) c.sauces = c.sauces.includes(key) ? [] : [key];
         else if (c.sauces.includes(key)) c.sauces = c.sauces.filter(x => x !== key);
         else { easySaucePrepare(key); c.sauces.push(key); }
         easySauceRows(); easySauceSync(easySauceTarget);

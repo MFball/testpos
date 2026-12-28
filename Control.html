@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Million 麵店 · 主理員後台 ver2.15.0</title>
+<title>Million 麵店 · 主理員後台 ver2.16.0</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025; --add: #673ab7;
@@ -129,7 +129,7 @@
 <!-- ══════════════════ PIN 登入畫面 ══════════════════ -->
 <div id="pinGate">
     <div style="font-size:2.5rem;">🍜</div>
-    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">ver2.15.0</small></h2>
+    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">ver2.16.0</small></h2>
     <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="輸入密碼">
     <div id="pinError"></div>
     <button id="pinBtn" onclick="checkPin()">進入</button>
@@ -138,7 +138,7 @@
 <!-- ══════════════════ 主畫面 ══════════════════ -->
 <div id="app">
     <div class="topbar">
-        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">ver2.15.0</span></h1>
+        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">ver2.16.0</span></h1>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-success" onclick="seedDefaults()">📥 補齊預設資料</button>
             <button class="btn btn-plain" onclick="reloadMenu()">↻ 重新整理</button>
@@ -170,6 +170,7 @@
         <button class="tab-btn" data-cat="人氣設定" onclick="switchTab('人氣設定')">🔥 人氣設定</button>
         <!-- ✅ ver2.12.0 新增：點餐機「⚡ 簡易」頁的項目（新增/刪除/移動/改預設）跟顏色、文字大小、間距設定 -->
         <button class="tab-btn" data-cat="簡易設定" onclick="switchTab('簡易設定')">⚡ 簡易設定</button>
+        <button class="tab-btn" data-cat="醬料按鈕" onclick="switchTab('醬料按鈕')">🌶 醬料按鈕</button>
     </div>
 
     <div id="itemList"></div>
@@ -494,6 +495,19 @@
         </div>
     </div>
 
+
+    <!-- 🌶 ver2.16.0 新增：醬料按鈕設定 -->
+    <div id="sauceSection" class="print-config-panel" style="display: none;">
+        <h3><span>🌶 醬料按鈕設定（麵食類＋簡易）</span>
+        <button class="btn btn-primary" onclick="saveSauceButtons()">💾 儲存醬料按鈕</button></h3>
+        <div style="background:#fff3e0;border:1px solid #ffcc80;border-radius:8px;padding:10px 14px;margin:12px 0 4px;font-size:0.85rem;color:#7a4a00;line-height:1.6;">
+        每粒醬料掣可以改：<strong>名稱</strong>（顯示同列印都用呢個名）、<strong>背景色</strong>、<strong>外框大小</strong>（100＝正常，越大粒掣越闊）、<strong>文字大小</strong>。
+        勾「+/−」就有上+多／下−少；勾「互斥」就好似湯/分湯咁，揀咗佢其他醬料會清空。可以用 ▲▼ 排次序、✕ 刪除、下面新增。改完撳「儲存醬料按鈕」，點餐機 refresh 就用到。</div>
+        <div id="sauce-btn-list" style="margin-top:12px;"></div>
+        <button class="btn" style="background:#eee;color:#444;margin-top:10px;" onclick="addSauceButton()">➕ 新增醬料</button>
+        <button class="btn" style="background:#eee;color:#444;margin-top:10px;" onclick="resetSauceButtons()">↩️ 還原預設八粒</button>
+    </div>
+
     <!-- 🔥 ver2.11.0 新增：點餐機「人氣」頁固定搭配設定 -->
     <div id="popularSection" class="print-config-panel" style="display: none;">
         <h3>
@@ -664,7 +678,7 @@ const CATS = {
     '簡易設定': { type: 'easy' }
 };
 
-let pendingUploadedImg = '';   // ver2.15.0：麵種相片上傳後暫存 data URL，按儲存才寫入雲端
+let pendingUploadedImg = '';   // ver2.16.0：麵種相片上傳後暫存 data URL，按儲存才寫入雲端
 let menuData = { prices: {}, foodImgs: {}, soupImgs: {}, additions: {}, items: {}, meta: {}, noWant: {}, specialRequest: {}, noodleTypes: {} };
 let printConfig = {
     shopName: "Million 麵店",
@@ -1221,6 +1235,58 @@ const EASY_STYLE_GROUPS = [
     { title: '🎨 選單底色（麵種／醬料／加醬料／加料）', fields: [['noodleSelBg','麵種底色','color'],['sauceSelBg','醬料底色','color'],['sauce2SelBg','加醬料底色','color'],['addSelBg','加料底色','color']] },
     { title: '↔️ 距離', fields: [['gridGap','卡片之間的距離(px)','num',0,60],['groupGap','不同餐點之間的距離(px)','num',0,80],['fieldGap','下拉選單之間的距離(px)','num',0,30]] }
 ];
+
+/* 🌶 ver2.16.0：醬料按鈕（存 easyConfig.sauceButtons，index 麵食類+簡易共用） */
+const SAUCE_BTN_DEFAULT = [
+ {name:'辣椒',label:'辣',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
+ {name:'茄汁',label:'茄汁/不辣',bg:'#ffffff',scale:100,fontSize:15,pm:true,exclusive:false},
+ {name:'黑醬油',label:'黑',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
+ {name:'白醬青',label:'白',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
+ {name:'醋',label:'醋',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
+ {name:'三味',label:'三味',bg:'#ffffff',scale:100,fontSize:18,pm:false,exclusive:false},
+ {name:'湯',label:'湯',bg:'#ffffff',scale:100,fontSize:18,pm:false,exclusive:true},
+ {name:'分湯',label:'分湯',bg:'#ffffff',scale:100,fontSize:18,pm:false,exclusive:true}
+];
+let sauceButtons = null;
+function normSauceBtn(x){ return {name:String(x.name||'').trim(),label:String(x.label||x.name||'').trim(),bg:x.bg||'#ffffff',scale:Math.max(40,Math.min(250,parseInt(x.scale)||100)),fontSize:Math.max(10,Math.min(40,parseInt(x.fontSize)||18)),pm:!!x.pm,exclusive:!!x.exclusive}; }
+function renderSauceButtons(){
+ if(sauceButtons===null) sauceButtons=SAUCE_BTN_DEFAULT.map(normSauceBtn);
+ const box=document.getElementById('sauce-btn-list'); if(!box) return;
+ box.innerHTML=sauceButtons.map((b,i)=>`<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;background:#f9f9f9;border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-bottom:8px;">
+  <div style="flex:0 0 ${Math.round(b.scale*0.9)}px;min-width:56px;height:64px;border:3px solid #ddd;border-radius:12px;background:${b.bg};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${b.fontSize}px;color:#333;overflow:hidden;text-align:center;">${b.label||b.name}</div>
+  <div style="flex:1 1 110px;"><div class="field-label" style="margin:0 0 3px;">名稱（列印）</div><input class="field-input" value="${b.name}" oninput="updSauceBtn(${i},'name',this.value)"></div>
+  <div style="flex:1 1 110px;"><div class="field-label" style="margin:0 0 3px;">掣面文字</div><input class="field-input" value="${b.label}" oninput="updSauceBtn(${i},'label',this.value)"></div>
+  <div style="flex:0 0 70px;"><div class="field-label" style="margin:0 0 3px;">背景色</div><input type="color" class="field-input" style="height:42px;padding:4px;" value="${b.bg}" oninput="updSauceBtn(${i},'bg',this.value)"></div>
+  <div style="flex:0 0 86px;"><div class="field-label" style="margin:0 0 3px;">外框大小%</div><input type="number" class="field-input" min="40" max="250" step="10" value="${b.scale}" onchange="updSauceBtn(${i},'scale',this.value)"></div>
+  <div style="flex:0 0 86px;"><div class="field-label" style="margin:0 0 3px;">文字大小</div><input type="number" class="field-input" min="10" max="40" value="${b.fontSize}" onchange="updSauceBtn(${i},'fontSize',this.value)"></div>
+  <label style="font-size:0.85rem;font-weight:900;padding-bottom:10px;"><input type="checkbox" ${b.pm?'checked':''} onchange="updSauceBtn(${i},'pm',this.checked)"> +/−多/少</label>
+  <label style="font-size:0.85rem;font-weight:900;padding-bottom:10px;"><input type="checkbox" ${b.exclusive?'checked':''} onchange="updSauceBtn(${i},'exclusive',this.checked)"> 互斥(湯類)</label>
+  <div style="display:flex;gap:4px;padding-bottom:4px;">
+   <button onclick="moveSauceBtn(${i},-1)" ${i===0?'disabled':''} style="background:#eee;border:none;border-radius:8px;padding:9px 11px;font-weight:bold;">▲</button>
+   <button onclick="moveSauceBtn(${i},1)" ${i===sauceButtons.length-1?'disabled':''} style="background:#eee;border:none;border-radius:8px;padding:9px 11px;font-weight:bold;">▼</button>
+   <button onclick="removeSauceBtn(${i})" style="background:#ffebee;color:#e53935;border:none;border-radius:8px;padding:9px 12px;font-weight:bold;">✕</button>
+  </div></div>`).join('')||'<div style="color:#999;">無醬料掣，按下面新增</div>';
+}
+function updSauceBtn(i,f,v){ sauceButtons[i][f]=(f==='scale'||f==='fontSize')?parseInt(v)||sauceButtons[i][f]:v; if(f==='name'&&!sauceButtons[i].label) sauceButtons[i].label=v; renderSauceButtons(); }
+function moveSauceBtn(i,d){ const j=i+d; if(j<0||j>=sauceButtons.length)return; [sauceButtons[i],sauceButtons[j]]=[sauceButtons[j],sauceButtons[i]]; renderSauceButtons(); }
+function removeSauceBtn(i){ sauceButtons.splice(i,1); renderSauceButtons(); }
+function addSauceButton(){ if(sauceButtons===null)sauceButtons=SAUCE_BTN_DEFAULT.map(normSauceBtn); sauceButtons.push({name:'新醬料',label:'新醬料',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false}); renderSauceButtons(); }
+function resetSauceButtons(){ sauceButtons=SAUCE_BTN_DEFAULT.map(normSauceBtn); renderSauceButtons(); toast('已還原預設（撳儲存先生效）'); }
+async function saveSauceButtons(){
+ if(sauceButtons===null) sauceButtons=SAUCE_BTN_DEFAULT.map(normSauceBtn);
+ const list=sauceButtons.map(normSauceBtn).filter(b=>b.name);
+ if(!list.length){ toast('至少要有一粒醬料掣'); return; }
+ if(new Set(list.map(b=>b.name)).size!==list.length){ toast('醬料名稱唔可以重覆'); return; }
+ try{
+  let cur={}; try{ const r=await fetch(EASY_URL+'?t='+Date.now()); const d=await r.json(); if(d&&typeof d==='object'&&!d.error) cur=d; }catch(e){}
+  cur.sauceButtons=list;
+  const res=await fetch(EASY_URL,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(cur)});
+  if(!res.ok) throw new Error('伺服器回應 '+res.status);
+  sauceButtons=list; renderSauceButtons();
+  toast('✓ 醬料按鈕已儲存！點餐機 refresh 就用到。');
+ }catch(err){ toast('儲存失敗：'+err.message); }
+}
+
 let easyNoodleColors = {};                // { 麵種名稱: {c1:'#色1', c2:'#色2或空'} }；沒有的就是沒設定
 let easyItems = null;                       // null＝雲端還沒有設定，顯示時用「全部麵食→全部湯品」當起點
 let easyStyle = { ...EASY_STYLE_DEFAULT };
@@ -1231,6 +1297,7 @@ async function loadEasy() {
         if (res.ok && data && typeof data === 'object' && !data.error) {
             if (Array.isArray(data.items) && data.items.length > 0) easyItems = data.items.map(x => ({ key: x.key, cat: x.cat === '湯' ? '湯' : '面', cards: parseInt(x.cards) || 2, noodle: x.noodle || '', sauce: x.sauce || '' }));
             if (data.style) easyStyle = { ...EASY_STYLE_DEFAULT, ...data.style };
+            if (Array.isArray(data.sauceButtons) && data.sauceButtons.length) sauceButtons = data.sauceButtons.map(normSauceBtn);
             if (Array.isArray(data.noodleColors)) { easyNoodleColors = {}; data.noodleColors.forEach(x => { if (x && x.key && x.c1) easyNoodleColors[x.key] = { c1: x.c1, c2: x.c2 || '' }; }); }
         }
     } catch (e) { console.log('讀取簡易設定失敗，使用預設值'); }
@@ -1421,6 +1488,7 @@ async function saveEasy() {
     const payload = {
         items: easyItems.map(x => ({ key: x.key, cat: x.cat, cards: x.cards, noodle: x.cat === '湯' ? '' : (x.noodle || ''), sauce: x.cat === '湯' ? '' : (x.sauce || '') })),
         style: easyStyle,
+        sauceButtons: (sauceButtons===null?SAUCE_BTN_DEFAULT:sauceButtons).map(normSauceBtn).filter(b=>b.name),
         noodleColors: Object.keys(easyNoodleColors).filter(k => easyNoodleColors[k].c1).map(k => ({ key: k, c1: easyNoodleColors[k].c1, c2: easyNoodleColors[k].c2 || '' }))
     };
     try {
@@ -1704,6 +1772,7 @@ function switchTab(cat) {
     document.getElementById('recommendSection').style.display = 'none';
     document.getElementById('popularSection').style.display = 'none';
     document.getElementById('easySection').style.display = 'none';
+    document.getElementById('sauceSection').style.display = 'none';
 
     if (cat === '列印設定') {
         document.getElementById('printConfigSection').style.display = 'block';
@@ -1722,6 +1791,11 @@ function switchTab(cat) {
     if (cat === '簡易設定') {
         document.getElementById('easySection').style.display = 'block';
         renderEasy();
+        return;
+    }
+    if (cat === '醬料按鈕') {
+        document.getElementById('sauceSection').style.display = 'block';
+        renderSauceButtons();
         return;
     }
     if (cat === '人氣設定') {
@@ -1973,7 +2047,7 @@ function clearFormPhoto() {
     toast('已清除相片，按儲存後生效');
 }
 
-/* ver2.15.0：麵種相片直接上傳。只置中裁正方形＋縮至最多 600×600，不加濾鏡、不調色，
+/* ver2.16.0：麵種相片直接上傳。只置中裁正方形＋縮至最多 600×600，不加濾鏡、不調色，
    轉成 JPEG data URL 存入 menu/noodleTypes/{麵種}/img，index.html 會即時讀取。 */
 async function onNoodlePhotoSelected(input) {
     const file = input.files && input.files[0];
