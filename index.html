@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.39 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.40 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -302,6 +302,20 @@
     .easy-noodle-plain { background: var(--easy-noodle-bg, #fafafa); color: #222; }
     .easy-noodle-row.sel { border: 4px solid #333; }
     .easy-noodle-name.two { background: rgba(255,255,255,0.8); color: #222; padding: 2px 16px; border-radius: 8px; }   /* 兩色底的時候，名字墊一塊半透明白底，兩邊顏色都看得清楚 */
+    /* ✅ ver5.9.40：簡易醬料彈窗（手繪圖）左 A/B 大框，右 C/E/G、D/F/H 細框 */
+    .easy-sauce-btn { text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .easy-sauce-grid { display:flex; gap:10px; align-items:stretch; min-height:300px; }
+    .easy-sauce-big { flex:1.25; }
+    .easy-sauce-col { flex:1; display:flex; flex-direction:column; gap:10px; }
+    .easy-sauce-col .easy-sauce-box { flex:1; }
+    .easy-sauce-box { display:flex; flex-direction:column; border:3px solid #eee; border-radius:16px; overflow:hidden; background:#fff; min-width:0; }
+    .easy-sauce-box.on { border-color:var(--primary); background:#e8f0fe; }
+    .easy-sauce-pm { border:none; background:#f5f5f5; font-size:1.6rem; font-weight:900; line-height:1; padding:12px 0; color:#555; }
+    .easy-sauce-pm.sel { background:var(--primary); color:#fff; }
+    .easy-sauce-name { flex:1; border:none; background:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:10px 2px; color:#333; font-size:1.35rem; font-weight:900; }
+    .easy-sauce-big .easy-sauce-name { font-size:1.8rem; }
+    .easy-sauce-name .st { font-size:0.85rem; color:#999; }
+    .easy-sauce-box.on .easy-sauce-name .st { color:var(--primary); }
     .easy-add-btn { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* ✅ ver5.9.23 更新一：麵種彈窗旁邊新增一列「特別要求」按鈕，按鈕形狀係向右尖嘅三角形（clip-path），
        撳一下即係把該特別要求放入呢份餐（再撳一次取消），選中時變橙底白字 */
@@ -409,7 +423,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.39</span>
+        <span id="version-tag">v5.9.40</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -519,6 +533,14 @@
             <div id="easy-add-title" style="font-weight:900; font-size:1.15rem; margin-bottom:10px;">加料</div>
             <div id="easy-add-list" style="overflow-y:auto; flex:1;"></div>
             <button class="bb-btn" style="background:var(--primary); margin-top:12px; flex:none; width:100%;" onclick="closeEasyAdd()">✅ 完成</button>
+        </div>
+    </div>
+    <!-- ✅ ver5.9.40：簡易醬料彈出視窗（取代下拉列表） -->
+    <div id="easy-sauce-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasySauce()">
+        <div style="background:#fff; border-radius:16px; padding:16px; width:min(98vw,820px); max-height:94vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
+            <div id="easy-sauce-title" style="font-weight:900; font-size:1.15rem; margin-bottom:10px;">醬料</div>
+            <div id="easy-sauce-grid"></div>
+            <button class="bb-btn" style="background:var(--primary); margin-top:12px; flex:none; width:100%;" onclick="closeEasySauce()">✅ 完成</button>
         </div>
     </div>
     <div id="easybar">
@@ -3083,8 +3105,8 @@
         // ✅ ver5.9.17：加料改成多選（adds 是勾選的加料清單）；分湯只有外賣，所以預設醬料是分湯時直接設成外賣
         // ✅ ver5.9.23 更新二：記低呢張卡嘅預設組合（_def，例如面薄／辣椒／堂食／小）同 _autoOrdered 旗標，
         //    之後只要改咗任何一樣同預設唔同，就自動當落單 1 份（見 easyMaybeAutoOrder），列印/清空後重新初始化先至回復。
-        const card = { key, cat, size: '小的', noodle, sauce, sauce2: '', adds: [], noExtra: [], specials: [], qty: 0, takeaway: (sauce === '分湯'), _autoOrdered: false };
-        card._def = { size: card.size, noodle: card.noodle, sauce: card.sauce, sauce2: '', adds: [], noExtra: [], specials: [], takeaway: card.takeaway };
+        const card = { key, cat, size: '小的', noodle, sauce, sauce2: '', sauces: [sauce], adds: [], noExtra: [], specials: [], qty: 0, takeaway: (sauce === '分湯'), _autoOrdered: false };
+        card._def = { size: card.size, noodle: card.noodle, sauce: card.sauce, sauce2: '', sauces: [sauce], adds: [], noExtra: [], specials: [], takeaway: card.takeaway };
         return card;
     }
     function initEasyCards() {
@@ -3117,11 +3139,9 @@
         } else {
             const nk = Object.keys(config.noodleTypeImgs);
             const noodleList = (nk.includes(c.noodle) ? nk : [c.noodle, ...nk]).map(k => [k, getItemName(k)]);
-            const sauceList = config.sauces.map(k => [k, getItemName(k)]);
-            fields = `<div class="easy-fields">
+            fields = `<div class="easy-fields" style="grid-template-columns:1fr 2fr 1fr;">
                 <label class="easy-field"><span>${lbl('麵種', 'Noodle')}</span><button class="easy-sel easy-sel-noodle easy-noodle-btn" id="easy-noodle-${i}" style="${easyNoodleStyle(c.noodle)}" onclick="openEasyNoodle(${i})">${getItemName(c.noodle)}${(c.specials && c.specials.length) ? ' ★' + c.specials.length : ''} ▾</button></label>
-                <label class="easy-field"><span>${lbl('醬料', 'Sauce')}</span><select class="easy-sel easy-sel-sauce" onchange="easySet(${i},'sauce',this.value)">${easyOpts(sauceList, c.sauce)}</select></label>
-                <label class="easy-field"><span>${lbl('加醬料', '+ Sauce')}</span><select class="easy-sel easy-sel-sauce2" id="easy-s2-${i}" onchange="easySet(${i},'sauce2',this.value)" ${EASY_EXCLUSIVE.includes(c.sauce) ? 'disabled' : ''}>${easyOpts(easySauce2List(c), c.sauce2)}</select></label>
+                <label class="easy-field"><span>${lbl('醬料', 'Sauce')}</span><button class="easy-sel easy-sel-sauce easy-sauce-btn" id="easy-saucebtn-${i}" onclick="openEasySauce(${i})">${easySauceLabel(c)} ▾</button></label>
                 ${addSel}</div>`;
         }
         return `<div class="easy-card ${c.qty >= 1 ? 'easy-card-active' : ''} ${soldOut ? 'easy-card-soldout' : ''}" id="easy-card-${i}">
@@ -3182,7 +3202,7 @@
     function easyIsDefault(c) {
         const d = c._def; if (!d) return true;
         const sameArr = (a, b) => (a || []).length === (b || []).length && (a || []).every(x => (b || []).includes(x));
-        return c.size === d.size && c.noodle === d.noodle && c.sauce === d.sauce && (c.sauce2 || '') === d.sauce2
+        return c.size === d.size && c.noodle === d.noodle && sameArr(c.sauces || [c.sauce], d.sauces || [d.sauce])
             && c.takeaway === d.takeaway && sameArr(c.adds, d.adds) && sameArr(c.noExtra, d.noExtra) && sameArr(c.specials, d.specials);
     }
     function easyMaybeAutoOrder(i) {
@@ -3453,6 +3473,78 @@
         document.getElementById('easy-add-modal').style.display = 'none';
         easyAddTarget = -1;
     }
+
+    /* ✅ ver5.9.40：簡易醬料彈窗。A辣椒 B茄汁/不辣（大框）C黑醬油 E醋 G湯 / D白醬青 F三味 H分湯（細框）；
+       A–E 上+＝多、下−＝少、中間名開關，列印同麵食類一致；湯/分湯互斥，分湯強制外賣；可多選乾醬料 */
+    let easySauceTarget = -1;
+    function easySauceLabel(c) {
+        const list = c.sauces || [c.sauce];
+        return list.length ? list.map(k => getItemName(k)).join('+') : (userLang === 'zh' ? '無' : 'None');
+    }
+    function easySauceSync(i) {
+        const c = easyCards[i]; if (!c) return;
+        c.sauce = c.sauces[0] || ''; c.sauce2 = c.sauces[1] || '';
+        if (c.sauces.includes('分湯')) { c.takeaway = true; easySyncTa(i); }
+        const sb = document.getElementById('easy-saucebtn-' + i); if (sb) sb.innerText = easySauceLabel(c) + ' ▾';
+        easyMaybeAutoOrder(i); easyRefreshCard(i);
+    }
+    function openEasySauce(i) {
+        easySauceTarget = i;
+        document.getElementById('easy-sauce-title').innerText = (userLang === 'zh' ? '🌶 醬料（+ 多 / − 少，再撳取消）：' : 'Sauce (+ more / − less): ') + getItemName(easyCards[i].key);
+        easySauceRows();
+        document.getElementById('easy-sauce-modal').style.display = 'flex';
+    }
+    function closeEasySauce() { document.getElementById('easy-sauce-modal').style.display = 'none'; easySauceTarget = -1; }
+    function easySauceBox(base, label, big) {
+        const c = easyCards[easySauceTarget], list = c.sauces || [];
+        const lvl = list.includes(base + ' 多') ? '多' : (list.includes(base + ' 少') ? '少' : (list.includes(base) ? '正常' : ''));
+        return `<div class="easy-sauce-box ${big ? 'easy-sauce-big' : ''} ${lvl ? 'on' : ''}">
+            <button class="easy-sauce-pm ${lvl==='多'?'sel':''}" onclick="easySauceLevel('${base}','多')" title="${base} 多">+</button>
+            <button class="easy-sauce-name" onclick="easySauceToggleBase('${base}')"><span>${userLang==='zh' ? label : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>
+            <button class="easy-sauce-pm ${lvl==='少'?'sel':''}" onclick="easySauceLevel('${base}','少')" title="${base} 少">−</button></div>`;
+    }
+    function easySaucePlainBox(key) {
+        const c = easyCards[easySauceTarget], on = (c.sauces || []).includes(key);
+        return `<div class="easy-sauce-box ${on ? 'on' : ''}"><button class="easy-sauce-name" onclick="easySauceToggle('${key}')"><span>${getItemName(key)}</span><span class="st">${on ? '正常' : '—'}</span></button></div>`;
+    }
+    function easySauceRows() {
+        if (!easyCards[easySauceTarget]) return;
+        document.getElementById('easy-sauce-grid').innerHTML = `<div class="easy-sauce-grid">
+            ${easySauceBox('辣椒','辣椒',true)}${easySauceBox('茄汁','茄汁/不辣',true)}
+            <div class="easy-sauce-col">${easySauceBox('黑醬油','黑醬油')}${easySauceBox('醋','醋')}${easySaucePlainBox('湯')}</div>
+            <div class="easy-sauce-col">${easySauceBox('白醬青','白醬青')}${easySaucePlainBox('三味')}${easySaucePlainBox('分湯')}</div>
+        </div>`;
+    }
+    function easySaucePrepare(base) {
+        const c = easyCards[easySauceTarget];
+        if (c.sauces.some(x => EASY_EXCLUSIVE.includes(x))) c.sauces = [];
+        if (base !== '辣椒' && c.sauces.length === 1 && c.sauces[0] === '辣椒') c.sauces = [];   // 未郁過預設辣椒，揀其他直接取代
+    }
+    function easySauceClearBase(base) {
+        const c = easyCards[easySauceTarget];
+        c.sauces = c.sauces.filter(x => x !== base && x !== base + ' 多' && x !== base + ' 少');
+    }
+    function easySauceLevel(base, level) {
+        const c = easyCards[easySauceTarget]; if (!c) return;
+        const cur = c.sauces.includes(base + ' ' + level);
+        easySaucePrepare(base); easySauceClearBase(base);
+        c.sauces.push(cur ? base : base + ' ' + level);
+        easySauceRows(); easySauceSync(easySauceTarget);
+    }
+    function easySauceToggleBase(base) {
+        const c = easyCards[easySauceTarget]; if (!c) return;
+        if (c.sauces.includes(base + ' 多') || c.sauces.includes(base + ' 少')) { easySauceClearBase(base); c.sauces.push(base); }
+        else if (c.sauces.includes(base)) easySauceClearBase(base);
+        else { easySaucePrepare(base); c.sauces.push(base); }
+        easySauceRows(); easySauceSync(easySauceTarget);
+    }
+    function easySauceToggle(key) {
+        const c = easyCards[easySauceTarget]; if (!c) return;
+        if (EASY_EXCLUSIVE.includes(key)) c.sauces = c.sauces.includes(key) ? [] : [key];
+        else if (c.sauces.includes(key)) c.sauces = c.sauces.filter(x => x !== key);
+        else { easySaucePrepare(key); c.sauces.push(key); }
+        easySauceRows(); easySauceSync(easySauceTarget);
+    }
     function easySyncTa(i) {          // 把卡片上的堂食/外賣按鈕畫面對到目前狀態
         const c = easyCards[i], b = document.getElementById('easy-ta-' + i), zh = userLang === 'zh';
         if (b) { b.innerText = c.takeaway ? (zh ? '🥡 外賣' : '🥡 Takeaway') : (zh ? '🍽 堂食' : '🍽 Dine-in'); b.classList.toggle('on', c.takeaway); }
@@ -3460,7 +3552,7 @@
     function easyToggleTa(i) {        // 堂食 ↔ 外賣，按一下就切換
         const c = easyCards[i];
         // ✅ ver5.9.17：選了「分湯」就只能外賣（堂食沒有分湯），不能切回堂食
-        if (c.takeaway && c.sauce === '分湯') {
+        if (c.takeaway && (c.sauces || [c.sauce]).includes('分湯')) {
             document.getElementById('status-text').innerText = userLang === 'zh' ? '⚠️ 分湯只能外賣' : '⚠️ Separate soup is takeaway only';
             return;
         }
@@ -3475,11 +3567,9 @@
         c[field] = value;
         if (field === 'noodle') { const ns = document.getElementById('easy-noodle-' + i); if (ns) { ns.style.cssText = easyNoodleStyle(value); ns.innerText = getItemName(value) + ((c.specials && c.specials.length) ? ' ★' + c.specials.length : '') + ' ▾'; } }   // ✅ ver5.9.18：選單底色跟著麵種變色
         if (field === 'sauce') {
-            if (value === '分湯') { c.takeaway = true; easySyncTa(i); }   // ✅ ver5.9.17：選了分湯就強制切成外賣
-            // 選了湯/分湯就不能再加乾醬料；第一個醬料改成跟「加醬料」一樣的，就把加醬料清掉
-            if (EASY_EXCLUSIVE.includes(value) || c.sauce2 === value) c.sauce2 = '';
-            const sel = document.getElementById('easy-s2-' + i);
-            if (sel) { sel.innerHTML = easyOpts(easySauce2List(c), c.sauce2); sel.disabled = EASY_EXCLUSIVE.includes(c.sauce); }
+            c.sauces = [value]; c.sauce2 = '';
+            if (value === '分湯') { c.takeaway = true; easySyncTa(i); }
+            const sb = document.getElementById('easy-saucebtn-' + i); if (sb) sb.innerText = easySauceLabel(c) + ' ▾';
         }
         easyMaybeAutoOrder(i);   // ✅ ver5.9.23 更新二：改麵種/醬料/加醬料同預設唔同＝自動 1 份
         easyRefreshCard(i);
@@ -3488,7 +3578,7 @@
         return (easyCards || []).filter(c => c.qty >= 1 && !isMenuItemSoldOut(c.key, c.cat)).map(c => ({
             mainKey: c.key, sizeKey: c.size,
             noodleKey: c.cat === '湯' ? '湯品' : c.noodle,
-            sauceKeys: c.cat === '湯' ? ['湯'] : [c.sauce, c.sauce2].filter(Boolean),
+            sauceKeys: c.cat === '湯' ? ['湯'] : [...(c.sauces || [c.sauce, c.sauce2].filter(Boolean))],
             specialKeys: [...(c.specials || [])], noExtraKeys: [...(c.noExtra || [])], additionKeys: easyAddObj(c),   // ✅ ver5.9.23 更新一：特別要求跟單列印
             price: easyUnitPrice(c), qty: c.qty, category: c.cat, isTakeaway: c.takeaway
         }));
