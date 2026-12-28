@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.42 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.43 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -426,7 +426,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.42</span>
+        <span id="version-tag">v5.9.43</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -2595,8 +2595,8 @@
                 const stripHtml = getSauceButtons().map(b => {
                     const base = b.name;
                     const lvl = t.sauceKeys.includes(base + ' 多') ? '多' : (t.sauceKeys.includes(base + ' 少') ? '少' : (t.sauceKeys.includes(base) ? '正常' : ''));
-                    const style = `flex:${b.scale/100} 1 ${Math.round(b.scale*0.62)}px; background:${b.bg};`;
-                    const nameBtn = `<button class="sauce-strip-name" onclick="${b.pm ? `toggleTempSauceBase('${base}')` : `toggleTempSauce('${base}')`}"><span class="nm" style="font-size:${b.fontSize}px;">${userLang==='zh' ? b.label : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>`;
+                    const style = `flex:${b.scale/100} 1 ${Math.round(b.scale*0.62)}px; background:${b.bg} ${b.img?`url(${b.img}) center/cover no-repeat`:''};`;
+                    const nameBtn = `<button class="sauce-strip-name" onclick="${b.pm ? `toggleTempSauceBase('${base}')` : `toggleTempSauce('${base}')`}"><span class="nm" style="font-size:${b.fontSize}px;${b.img?'background:rgba(255,255,255,.8);border-radius:8px;padding:4px 2px;':''}">${userLang==='zh' ? b.label : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>`;
                     return `<div class="sauce-strip ${lvl ? 'on' : ''}" style="${style}">${b.pm ? `<button class="sauce-pm ${lvl==='多'?'sel':''}" onclick="setTempSauceLevel('${base}','多')" title="${base} 多">+</button>${nameBtn}<button class="sauce-pm ${lvl==='少'?'sel':''}" onclick="setTempSauceLevel('${base}','少')" title="${base} 少">−</button>` : nameBtn}</div>`;
                 }).join('');
                 html += `<div class="section"><div class="section-label">🌶 ${userLang==='zh'?'醬料（+ 多 / − 少，再撳取消）':'Sauce (+ more / − less)'}</div>
@@ -3035,7 +3035,7 @@
     ];
     function getSauceButtons(){
         const cloud = easyConfigCloud && Array.isArray(easyConfigCloud.sauceButtons) && easyConfigCloud.sauceButtons.length ? easyConfigCloud.sauceButtons : SAUCE_BTN_DEFAULT;
-        return cloud.map(x=>({name:String(x.name||'').trim(),label:String(x.label||x.name||'').trim(),bg:x.bg||'#ffffff',scale:Math.max(40,Math.min(250,parseInt(x.scale)||100)),fontSize:Math.max(10,Math.min(40,parseInt(x.fontSize)||18)),pm:!!x.pm,exclusive:!!x.exclusive})).filter(b=>b.name);
+        return cloud.map(x=>({name:String(x.name||'').trim(),label:String(x.label||x.name||'').trim(),bg:x.bg||'#ffffff',scale:Math.max(40,Math.min(250,parseInt(x.scale)||100)),fontSize:Math.max(10,Math.min(40,parseInt(x.fontSize)||18)),pm:!!x.pm,exclusive:!!x.exclusive,img:String(x.img||'')})).filter(b=>b.name);
     }
     function exclusiveSauces(){ const l=getSauceButtons().filter(b=>b.exclusive).map(b=>b.name); return l.length?l:['湯','分湯']; }
     function hexToRgba(hex, pct) {
@@ -3508,8 +3508,8 @@
     function easySauceBox(b, big) {
         const base = b.name, c = easyCards[easySauceTarget], list = c.sauces || [];
         const lvl = list.includes(base + ' 多') ? '多' : (list.includes(base + ' 少') ? '少' : (list.includes(base) ? '正常' : ''));
-        const style = `flex:${b.scale/100} 1 ${Math.round(b.scale*1.1)}px; background:${b.bg}; min-height:120px;`;
-        const nameBtn = `<button class="easy-sauce-name" style="font-size:${Math.round(b.fontSize*1.25)}px;" onclick="${b.pm ? `easySauceToggleBase('${base}')` : `easySauceToggle('${base}')`}"><span>${userLang==='zh' ? (b.label===b.name||b.name==='茄汁' ? (b.name==='茄汁'?'茄汁/不辣':b.name) : b.label) : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>`;
+        const style = `flex:${b.scale/100} 1 ${Math.round(b.scale*1.1)}px; background:${b.bg} ${b.img?`url(${b.img}) center/cover no-repeat`:''}; min-height:120px;`;
+        const nameBtn = `<button class="easy-sauce-name" style="font-size:${Math.round(b.fontSize*1.25)}px;${b.img?'text-shadow:0 1px 3px #fff,0 -1px 3px #fff,1px 0 3px #fff,-1px 0 3px #fff;':''}" onclick="${b.pm ? `easySauceToggleBase('${base}')` : `easySauceToggle('${base}')`}"><span>${userLang==='zh' ? (b.label===b.name||b.name==='茄汁' ? (b.name==='茄汁'?'茄汁/不辣':b.name) : b.label) : getItemName(base)}</span><span class="st">${lvl || '—'}</span></button>`;
         return `<div class="easy-sauce-box ${big ? 'easy-sauce-big' : ''} ${lvl ? 'on' : ''}" style="${style}">${b.pm ? `<button class="easy-sauce-pm ${lvl==='多'?'sel':''}" onclick="easySauceLevel('${base}','多')" title="${base} 多">+</button>${nameBtn}<button class="easy-sauce-pm ${lvl==='少'?'sel':''}" onclick="easySauceLevel('${base}','少')" title="${base} 少">−</button>` : nameBtn}</div>`;
     }
     function easySauceRows() {
