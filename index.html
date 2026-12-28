@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.38 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.39 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -409,7 +409,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.38</span>
+        <span id="version-tag">v5.9.39</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -2708,16 +2708,7 @@
     function confirmAddToCart() {
         if (!tempItem) return;
 
-        /* 麵食類 + 外賣 + 選了「湯」醬料 → 詢問是否分湯（湯另外包裝）
-           選「是」→ 加註備註，會印在收據上；選「否」→ 不加註，收據上不會多印這行 */
-        if (tempItem.category === '面' && tempItem.isTakeaway && tempItem.sauceKeys.includes('湯')) {
-            const wantsSplit = confirm(userLang === 'zh'
-                ? '這份是外賣湯麵，是否需要「分湯」（湯與麵分開包裝）？'
-                : 'This is a takeaway soup noodle. Separate the soup from the noodles?');
-            const idx = tempItem.specialKeys.indexOf('分開湯');
-            if (wantsSplit) { if (idx < 0) tempItem.specialKeys.push('分開湯'); }
-            else { if (idx >= 0) tempItem.specialKeys.splice(idx, 1); }
-        }
+        /* ✅ ver5.9.39：刪除外賣湯麵加入時詢問是否分湯，撳湯直接生效 */
 
         /* 一般狀況：item.price 是「單價」，之後畫面/收據都用 price x qty 計算；
            但西刀魚餅買多有折扣、不是單純倍數，所以存入購物車時改存「這批數量換算出來的等效單價」，
