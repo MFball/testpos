@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 5.9.40 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 5.9.41 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -288,6 +288,9 @@
     .easy-ta { position: absolute; right: 8px; bottom: 8px; }
     .easy-sz-btn, .easy-ta-btn { font-weight: 900; font-size: var(--easy-tog-fs, 16px); padding: 8px 16px; border-radius: 12px; border: 2px solid #fff; background: rgba(255,255,255,0.93); color: #444; touch-action: manipulation; }
     .easy-sz-btn.on { background: var(--easy-size-on, #ff9800); color: #fff; }
+    /* ✅ ver5.9.41：大小搬去麵種/醬料/加料同一列，左邊第一位 */
+    .easy-sel-size { text-align:center; }
+    .easy-sel-size.on { background: var(--easy-size-on, #ff9800); color:#fff; border-color: var(--easy-size-on, #ff9800); }
     .easy-ta-btn { color: var(--easy-ta-off, #2e7d32); }
     .easy-ta-btn.on { background: var(--easy-ta-on, #3949ab); color: #fff; }
     /* ✅ ver5.9.16：麵種／醬料／加醬料／加料 全部排成同一行 */
@@ -423,7 +426,7 @@
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v5.9.40</span>
+        <span id="version-tag">v5.9.41</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -3133,13 +3136,15 @@
         const lbl = (a, b) => zh ? a : b;
         /* ✅ ver5.9.17：加料可以多選——按這顆鈕會跳出勾選清單，打勾＝選了（可以勾很多個），按「完成」關閉 */
         const addSel = `<div class="easy-field"><span>${lbl('加料', 'Add-ons')}</span><button class="easy-sel easy-sel-add easy-add-btn" id="easy-addbtn-${i}" onclick="openEasyAdd(${i})">${easyAddLabel(c)}</button></div>`;
+        const sizeSel = `<div class="easy-field"><span>${lbl('大小', 'Size')}</span><button class="easy-sel easy-sel-size ${c.size === '大的' ? 'on' : ''}" id="easy-size-${i}" onclick="easyToggleSize(${i})">${getItemName(c.size)}</button></div>`;
         let fields;
         if (c.cat === '湯') {
-            fields = `<div class="easy-fields easy-fields-soup">${addSel}</div>`;
+            fields = `<div class="easy-fields" style="grid-template-columns:1fr 3fr;">${sizeSel}${addSel}</div>`;
         } else {
             const nk = Object.keys(config.noodleTypeImgs);
             const noodleList = (nk.includes(c.noodle) ? nk : [c.noodle, ...nk]).map(k => [k, getItemName(k)]);
-            fields = `<div class="easy-fields" style="grid-template-columns:1fr 2fr 1fr;">
+            fields = `<div class="easy-fields" style="grid-template-columns:0.8fr 1fr 1.7fr 1fr;">
+                ${sizeSel}
                 <label class="easy-field"><span>${lbl('麵種', 'Noodle')}</span><button class="easy-sel easy-sel-noodle easy-noodle-btn" id="easy-noodle-${i}" style="${easyNoodleStyle(c.noodle)}" onclick="openEasyNoodle(${i})">${getItemName(c.noodle)}${(c.specials && c.specials.length) ? ' ★' + c.specials.length : ''} ▾</button></label>
                 <label class="easy-field"><span>${lbl('醬料', 'Sauce')}</span><button class="easy-sel easy-sel-sauce easy-sauce-btn" id="easy-saucebtn-${i}" onclick="openEasySauce(${i})">${easySauceLabel(c)} ▾</button></label>
                 ${addSel}</div>`;
@@ -3154,7 +3159,6 @@
                 <div class="easy-price" id="easy-price-${i}" style="${c.qty >= 1 ? 'display:block;' : ''}">$${easyLinePrice(c).toFixed(2)}</div>
                 ${removable ? `<button class="easy-remove" onclick="event.stopPropagation(); easyRemoveCard(${i})">✕ ${zh ? '移除' : 'Remove'}</button>` : ''}
                 ${img ? `<button class="easy-zoom-btn" title="${zh ? '放大相片' : 'Zoom photo'}" onclick="event.stopPropagation(); openEasyZoom(${i})">🔍</button>` : ''}
-                <div class="easy-sz" onclick="event.stopPropagation()"><button class="easy-sz-btn ${c.size === '大的' ? 'on' : ''}" id="easy-size-${i}" onclick="easyToggleSize(${i})">${getItemName(c.size)}</button></div>
                 <div class="easy-ta" onclick="event.stopPropagation()"><button class="easy-ta-btn ${c.takeaway ? 'on' : ''}" id="easy-ta-${i}" onclick="easyToggleTa(${i})">${c.takeaway ? (zh ? '🥡 外賣' : '🥡 Takeaway') : (zh ? '🍽 堂食' : '🍽 Dine-in')}</button></div>
             </div>
             ${fields}
