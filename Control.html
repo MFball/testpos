@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Million 麵店 · 主理員後台 v6.0.1</title>
+<title>Million 麵店 · 主理員後台 v6.0.2</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025; --add: #673ab7;
@@ -124,7 +124,7 @@
     }
 </style>
 <script>
-/* v6.0.1 店舖登入+資料隔離+操作記錄 */
+/* v6.0.2 店舖登入+資料隔離+操作記錄 */
 (function(){
 var DB="https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app";
 var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||'null')}catch(e){}
@@ -150,7 +150,15 @@ window.POS6.hash=hash; window.POS6.shopPath=shopPath; window.POS6.rawFetch=_fetc
 function logEvent(action){if(!S)return;_fetch(DB+'/'+shopPath('auditLog')+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time:new Date().toISOString(),shop:S.shop,user:S.user,role:S.role,action:action,page:location.pathname.split('/').pop()})}).catch(function(){})}
 window.POS6.log=logEvent;
 document.addEventListener('DOMContentLoaded',function(){
-  if(S){logEvent('開啟頁面');addBar();dismissPin();return}
+  if(S){
+    getAccounts().then(function(acc){
+      var u=acc&&acc[S.shop]&&acc[S.shop].users&&acc[S.shop].users[S.user];
+      if(!u){localStorage.removeItem('pos6_session');S=null;window.POS6.session=null;showGate();return}
+      S.role=u.role||S.role;localStorage.setItem('pos6_session',JSON.stringify(S));
+      logEvent('開啟頁面');addBar();dismissPin();
+    }).catch(function(){logEvent('開啟頁面');addBar();dismissPin()});
+    return;
+  }
   showGate();
 });
 function dismissPin(){var g=document.getElementById('pinGate');if(g)g.style.display='none';var a=document.getElementById('app');if(a&&/Control/i.test(location.pathname)){a.style.display='block';['loadMenu','loadPrintConfig','loadPromotion','loadCardStyle','loadRecommend','loadPopular','loadEasy'].forEach(function(f){if(typeof window[f]==='function')try{window[f]()}catch(e){}})}}
@@ -164,12 +172,20 @@ function addBar(){
   if(S.role==='owner'||S.role==='admin'){var c=document.createElement('button');c.textContent='👑帳號/記錄';c.style.cssText='border:none;border-radius:12px;padding:3px 10px;font-weight:bold;margin-left:6px';c.onclick=adminPanel;bar.appendChild(c)}
   document.body.appendChild(bar);
 }
-async function getAccounts(){var r=await _fetch(DB+'/accounts.json?t='+Date.now());return await r.json()}
+async function getAccounts(){
+  var r=await _fetch(DB+'/easyConfig/posAccounts.json?t='+Date.now(),{headers:{'X-Firebase-ETag':'true'}});
+  if(!r.ok)throw new Error('accounts read '+r.status);
+  var data=await r.json();
+  if(data&&data.error)throw new Error('accounts read error');
+  if(data!==null&&(typeof data!=='object'||Array.isArray(data)))throw new Error('accounts bad data');
+  data=data||{};data.__etag=r.headers.get('ETag');return data;
+}
+function hasAnyUser(acc){return !!(acc&&Object.keys(acc).some(function(k){var sh=acc[k];return k!=='__etag'&&sh&&sh.users&&Object.keys(sh.users).length}))}
 function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.1</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.2</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<input id="p6shop" placeholder="店舖ID（自己店填 main）" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
@@ -178,7 +194,7 @@ function showGate(){
   document.body.appendChild(d);
   var setup=false;
   getAccounts().then(function(acc){
-    var hasUser=acc&&Object.values(acc).some(function(sh){return sh&&sh.users&&Object.keys(sh.users).length});if(!hasUser){setup=true;document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖ID建議 main，資料沿用現有店）';document.getElementById('p6shop').value='main';document.getElementById('p6btn').textContent='建立管理員並登入'}
+    var hasUser=hasAnyUser(acc);if(!hasUser){setup=true;document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖ID建議 main，資料沿用現有店）';document.getElementById('p6shop').value='main';document.getElementById('p6btn').textContent='建立管理員並登入'}
     else document.getElementById('p6msg').textContent='請輸入店舖ID、用戶名、密碼';
     document.getElementById('p6btn').onclick=async function(){
       var shop=document.getElementById('p6shop').value.trim()||'main',user=document.getElementById('p6user').value.trim(),pw=document.getElementById('p6pw').value;
@@ -186,10 +202,18 @@ function showGate(){
       if(!user||pw.length<4){err.textContent='用戶名必填，密碼最少4位';return}
       try{
         if(setup){
+          var accNow=await getAccounts();
+          if(hasAnyUser(accNow)){setup=false;document.getElementById('p6msg').textContent='請輸入店舖ID、用戶名、密碼';document.getElementById('p6btn').textContent='登入';err.textContent='管理員已建立，請用原有帳號登入';return}
           var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
           var rec={hash:await hash(pw,salt),salt:salt,role:'owner',created:new Date().toISOString()};
-          var body={};body[user]=rec;
-          await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+          var body={};Object.keys(accNow).forEach(function(k){if(k!=='__etag')body[k]=accNow[k]});
+          if(!body[shop]||typeof body[shop]!=='object')body[shop]={};
+          if(!body[shop].users||typeof body[shop].users!=='object')body[shop].users={};
+          body[shop].users[user]=rec;
+          var hdrs={'Content-Type':'application/json'};if(accNow.__etag)hdrs['if-match']=accNow.__etag;
+          var wr=await _fetch(DB+'/easyConfig/posAccounts.json',{method:'PUT',headers:hdrs,body:JSON.stringify(body)});
+          if(wr.status===412){setup=false;err.textContent='管理員已建立，請重新整理後用原有帳號登入';return}
+          if(!wr.ok)throw new Error('setup write '+wr.status);
           S={shop:shop,user:user,role:'owner'};
         }else{
           var acc2=await getAccounts();var u=acc2&&acc2[shop]&&acc2[shop].users&&acc2[shop].users[user];
@@ -201,7 +225,7 @@ function showGate(){
         setTimeout(function(){location.reload()},350);
       }catch(e){err.textContent='連線失敗，請檢查網絡再試'}
     };
-  }).catch(function(){document.getElementById('p6msg').textContent='連線失敗，請檢查網絡後重新整理'});
+  }).catch(function(){document.getElementById('p6msg').textContent='連線錯誤：讀唔到帳號資料，請檢查網絡後重新整理再試';var b=document.getElementById('p6btn');b.disabled=true;b.textContent='連線錯誤，請重新整理'});
 }
 async function adminPanel(){
   var old=document.getElementById('p6admin');if(old){old.remove();return}
@@ -239,7 +263,7 @@ async function adminPanel(){
 <!-- ══════════════════ PIN 登入畫面 ══════════════════ -->
 <div id="pinGate">
     <div style="font-size:2.5rem;">🍜</div>
-    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.1</small></h2>
+    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.2</small></h2>
     <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="輸入密碼">
     <div id="pinError"></div>
     <button id="pinBtn" onclick="checkPin()">進入</button>
@@ -248,7 +272,7 @@ async function adminPanel(){
 <!-- ══════════════════ 主畫面 ══════════════════ -->
 <div id="app">
     <div class="topbar">
-        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.1</span></h1>
+        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.2</span></h1>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-success" onclick="seedDefaults()">📥 補齊預設資料</button>
             <button class="btn btn-plain" onclick="reloadMenu()">↻ 重新整理</button>
