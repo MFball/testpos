@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Million 麵店 · 主理員後台 v6.0.0</title>
+<title>Million 麵店 · 主理員後台 v6.0.1</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025; --add: #673ab7;
@@ -124,21 +124,21 @@
     }
 </style>
 <script>
-/* v6.0.0 店舖登入+資料隔離+操作記錄 */
+/* v6.0.1 店舖登入+資料隔離+操作記錄 */
 (function(){
 var DB="https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app";
 var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||'null')}catch(e){}
 window.POS6={session:S,db:DB};
-function shopPath(p){return (!S||!S.shop||S.shop==='main')?p:'shops/'+encodeURIComponent(S.shop)+'/'+p}
+function shopPath(p){return (!S||!S.shop||S.shop==='main')?('easyConfig/posMain/'+p):'easyConfig/posShops/'+encodeURIComponent(S.shop)+'/'+p}
 var _fetch=window.fetch.bind(window);
 window.fetch=function(url,opt){
   var u=String(url);
-  if(S&&S.shop&&S.shop!=='main'&&u.indexOf(DB+'/')===0&&u.indexOf(DB+'/accounts')!==0&&u.indexOf(DB+'/shops/')!==0){
-    u=DB+'/shops/'+encodeURIComponent(S.shop)+'/'+u.slice(DB.length+1);
+  if(S&&S.shop&&S.shop!=='main'&&u.indexOf(DB+'/')===0&&u.indexOf(DB+'/easyConfig/posAccounts')!==0&&u.indexOf(DB+'/easyConfig/posShops/')!==0){
+    u=DB+'/easyConfig/posShops/'+encodeURIComponent(S.shop)+'/'+u.slice(DB.length+1);
   }
   var m=((opt&&opt.method)||'GET').toUpperCase();
   return _fetch(u,opt).then(function(r){
-    if(S&&m!=='GET'&&u.indexOf(DB)===0&&u.indexOf('/accounts')<0&&u.indexOf('auditLog')<0){
+    if(S&&m!=='GET'&&u.indexOf(DB)===0&&u.indexOf('posAccounts')<0&&u.indexOf('auditLog')<0){
       var act=u.replace(DB,'').replace(/\?.*$/,'');
       _fetch(DB+'/'+shopPath('auditLog')+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time:new Date().toISOString(),shop:S.shop,user:S.user,role:S.role,action:m+' '+act,page:location.pathname.split('/').pop()})}).catch(function(){});
     }
@@ -169,7 +169,7 @@ function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.0</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.1</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<input id="p6shop" placeholder="店舖ID（自己店填 main）" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
@@ -178,7 +178,7 @@ function showGate(){
   document.body.appendChild(d);
   var setup=false;
   getAccounts().then(function(acc){
-    if(!acc){setup=true;document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖ID建議 main，資料沿用現有店）';document.getElementById('p6shop').value='main';document.getElementById('p6btn').textContent='建立管理員並登入'}
+    var hasUser=acc&&Object.values(acc).some(function(sh){return sh&&sh.users&&Object.keys(sh.users).length});if(!hasUser){setup=true;document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖ID建議 main，資料沿用現有店）';document.getElementById('p6shop').value='main';document.getElementById('p6btn').textContent='建立管理員並登入'}
     else document.getElementById('p6msg').textContent='請輸入店舖ID、用戶名、密碼';
     document.getElementById('p6btn').onclick=async function(){
       var shop=document.getElementById('p6shop').value.trim()||'main',user=document.getElementById('p6user').value.trim(),pw=document.getElementById('p6pw').value;
@@ -189,7 +189,7 @@ function showGate(){
           var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
           var rec={hash:await hash(pw,salt),salt:salt,role:'owner',created:new Date().toISOString()};
           var body={};body[user]=rec;
-          await _fetch(DB+'/accounts/'+encodeURIComponent(shop)+'/users.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+          await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
           S={shop:shop,user:user,role:'owner'};
         }else{
           var acc2=await getAccounts();var u=acc2&&acc2[shop]&&acc2[shop].users&&acc2[shop].users[user];
@@ -221,7 +221,7 @@ async function adminPanel(){
     if(!shop||!user||pw.length<4){msg.textContent='填齊，密碼最少4位';return}
     if(shop!==S.shop&&S.role!=='owner'){msg.textContent='只有管理員可新增店舖';return}
     var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
-    await _fetch(DB+'/accounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent(user)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:await hash(pw,salt),salt:salt,role:role,created:new Date().toISOString(),by:S.user})});
+    await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent(user)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:await hash(pw,salt),salt:salt,role:role,created:new Date().toISOString(),by:S.user})});
     logEvent('新增帳號 '+shop+'/'+user+' ('+role+')');msg.textContent='✅ 已新增 '+shop+'/'+user;
   };
   try{
@@ -239,7 +239,7 @@ async function adminPanel(){
 <!-- ══════════════════ PIN 登入畫面 ══════════════════ -->
 <div id="pinGate">
     <div style="font-size:2.5rem;">🍜</div>
-    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.0</small></h2>
+    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.1</small></h2>
     <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="輸入密碼">
     <div id="pinError"></div>
     <button id="pinBtn" onclick="checkPin()">進入</button>
@@ -248,7 +248,7 @@ async function adminPanel(){
 <!-- ══════════════════ 主畫面 ══════════════════ -->
 <div id="app">
     <div class="topbar">
-        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.0</span></h1>
+        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.1</span></h1>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-success" onclick="seedDefaults()">📥 補齊預設資料</button>
             <button class="btn btn-plain" onclick="reloadMenu()">↻ 重新整理</button>
@@ -606,7 +606,7 @@ async function adminPanel(){
     </div>
 
 
-    <!-- 🌶 v6.0.0 新增：醬料按鈕設定 -->
+    <!-- 🌶 v6.0.1 新增：醬料按鈕設定 -->
     <div id="sauceSection" class="print-config-panel" style="display: none;">
         <h3><span>🌶 醬料按鈕設定（麵食類＋簡易）</span>
         <button class="btn btn-primary" onclick="saveSauceButtons()">💾 儲存醬料按鈕</button></h3>
@@ -788,7 +788,7 @@ const CATS = {
     '簡易設定': { type: 'easy' }
 };
 
-let pendingUploadedImg = '';   // v6.0.0：麵種相片上傳後暫存 data URL，按儲存才寫入雲端
+let pendingUploadedImg = '';   // v6.0.1：麵種相片上傳後暫存 data URL，按儲存才寫入雲端
 let menuData = { prices: {}, foodImgs: {}, soupImgs: {}, additions: {}, items: {}, meta: {}, noWant: {}, specialRequest: {}, noodleTypes: {} };
 let printConfig = {
     shopName: "Million 麵店",
@@ -1346,7 +1346,7 @@ const EASY_STYLE_GROUPS = [
     { title: '↔️ 距離', fields: [['gridGap','卡片之間的距離(px)','num',0,60],['groupGap','不同餐點之間的距離(px)','num',0,80],['fieldGap','下拉選單之間的距離(px)','num',0,30]] }
 ];
 
-/* 🌶 v6.0.0：醬料按鈕（存 easyConfig.sauceButtons，index 麵食類+簡易共用） */
+/* 🌶 v6.0.1：醬料按鈕（存 easyConfig.sauceButtons，index 麵食類+簡易共用） */
 const SAUCE_BTN_DEFAULT = [
  {name:'辣椒',label:'辣',bg:'#ffffff',scale:100,fontSize:18,pm:true,exclusive:false},
  {name:'茄汁',label:'茄汁/不辣',bg:'#ffffff',scale:100,fontSize:15,pm:true,exclusive:false},
@@ -1379,7 +1379,7 @@ function renderSauceButtons(){
   </div></div>`).join('')||'<div style="color:#999;">無醬料掣，按下面新增</div>';
 }
 function updSauceBtn(i,f,v){ sauceButtons[i][f]=(f==='scale'||f==='fontSize')?parseInt(v)||sauceButtons[i][f]:v; if(f==='name'&&!sauceButtons[i].label) sauceButtons[i].label=v; renderSauceButtons(); }
-/* v6.0.0：醬料相片上傳，同麵種相片同一方法：中心裁正方、縮至最多600、唔調色 */
+/* v6.0.1：醬料相片上傳，同麵種相片同一方法：中心裁正方、縮至最多600、唔調色 */
 function pickSaucePhoto(i){ const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.onchange=()=>onSaucePhotoSelected(i,inp); inp.click(); }
 async function onSaucePhotoSelected(i,input){ const file=input.files&&input.files[0]; if(!file)return; if(!file.type||!file.type.startsWith('image/')){toast('請選擇圖片檔案');return;}
  try{ const bitmap=await createImageBitmap(file); const side=Math.min(bitmap.width,bitmap.height); const sx=Math.floor((bitmap.width-side)/2), sy=Math.floor((bitmap.height-side)/2); const outSide=Math.min(600,side);
@@ -1610,6 +1610,7 @@ async function saveEasy() {
         noodleColors: Object.keys(easyNoodleColors).filter(k => easyNoodleColors[k].c1).map(k => ({ key: k, c1: easyNoodleColors[k].c1, c2: easyNoodleColors[k].c2 || '' }))
     };
     try {
+        try{ const cr=await fetch(EASY_URL+'?t='+Date.now()); const cd=await cr.json(); if(cd&&typeof cd==='object'&&!cd.error){ ['posAccounts','posMain','posShops'].forEach(k=>{ if(cd[k]!==undefined) payload[k]=cd[k]; }); } }catch(e){}
         const res = await fetch(EASY_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         if (!res.ok) {
             const hint = (res.status === 401 || res.status === 403) ? '（很可能是 Firebase 資料庫規則尚未開放 /easyConfig 節點的寫入權限）' : '';
@@ -2165,7 +2166,7 @@ function clearFormPhoto() {
     toast('已清除相片，按儲存後生效');
 }
 
-/* v6.0.0：麵種相片直接上傳。只置中裁正方形＋縮至最多 600×600，不加濾鏡、不調色，
+/* v6.0.1：麵種相片直接上傳。只置中裁正方形＋縮至最多 600×600，不加濾鏡、不調色，
    轉成 JPEG data URL 存入 menu/noodleTypes/{麵種}/img，index.html 會即時讀取。 */
 async function onNoodlePhotoSelected(input) {
     const file = input.files && input.files[0];

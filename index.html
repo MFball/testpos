@@ -406,21 +406,21 @@
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-/* v6.0.0 店舖登入+資料隔離+操作記錄 */
+/* v6.0.1 店舖登入+資料隔離+操作記錄 */
 (function(){
 var DB="https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app";
 var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||'null')}catch(e){}
 window.POS6={session:S,db:DB};
-function shopPath(p){return (!S||!S.shop||S.shop==='main')?p:'shops/'+encodeURIComponent(S.shop)+'/'+p}
+function shopPath(p){return (!S||!S.shop||S.shop==='main')?('easyConfig/posMain/'+p):'easyConfig/posShops/'+encodeURIComponent(S.shop)+'/'+p}
 var _fetch=window.fetch.bind(window);
 window.fetch=function(url,opt){
   var u=String(url);
-  if(S&&S.shop&&S.shop!=='main'&&u.indexOf(DB+'/')===0&&u.indexOf(DB+'/accounts')!==0&&u.indexOf(DB+'/shops/')!==0){
-    u=DB+'/shops/'+encodeURIComponent(S.shop)+'/'+u.slice(DB.length+1);
+  if(S&&S.shop&&S.shop!=='main'&&u.indexOf(DB+'/')===0&&u.indexOf(DB+'/easyConfig/posAccounts')!==0&&u.indexOf(DB+'/easyConfig/posShops/')!==0){
+    u=DB+'/easyConfig/posShops/'+encodeURIComponent(S.shop)+'/'+u.slice(DB.length+1);
   }
   var m=((opt&&opt.method)||'GET').toUpperCase();
   return _fetch(u,opt).then(function(r){
-    if(S&&m!=='GET'&&u.indexOf(DB)===0&&u.indexOf('/accounts')<0&&u.indexOf('auditLog')<0){
+    if(S&&m!=='GET'&&u.indexOf(DB)===0&&u.indexOf('posAccounts')<0&&u.indexOf('auditLog')<0){
       var act=u.replace(DB,'').replace(/\?.*$/,'');
       _fetch(DB+'/'+shopPath('auditLog')+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time:new Date().toISOString(),shop:S.shop,user:S.user,role:S.role,action:m+' '+act,page:location.pathname.split('/').pop()})}).catch(function(){});
     }
@@ -451,7 +451,7 @@ function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.0</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.1</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<input id="p6shop" placeholder="店舖ID（自己店填 main）" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
@@ -460,7 +460,7 @@ function showGate(){
   document.body.appendChild(d);
   var setup=false;
   getAccounts().then(function(acc){
-    if(!acc){setup=true;document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖ID建議 main，資料沿用現有店）';document.getElementById('p6shop').value='main';document.getElementById('p6btn').textContent='建立管理員並登入'}
+    var hasUser=acc&&Object.values(acc).some(function(sh){return sh&&sh.users&&Object.keys(sh.users).length});if(!hasUser){setup=true;document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖ID建議 main，資料沿用現有店）';document.getElementById('p6shop').value='main';document.getElementById('p6btn').textContent='建立管理員並登入'}
     else document.getElementById('p6msg').textContent='請輸入店舖ID、用戶名、密碼';
     document.getElementById('p6btn').onclick=async function(){
       var shop=document.getElementById('p6shop').value.trim()||'main',user=document.getElementById('p6user').value.trim(),pw=document.getElementById('p6pw').value;
@@ -471,7 +471,7 @@ function showGate(){
           var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
           var rec={hash:await hash(pw,salt),salt:salt,role:'owner',created:new Date().toISOString()};
           var body={};body[user]=rec;
-          await _fetch(DB+'/accounts/'+encodeURIComponent(shop)+'/users.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+          await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
           S={shop:shop,user:user,role:'owner'};
         }else{
           var acc2=await getAccounts();var u=acc2&&acc2[shop]&&acc2[shop].users&&acc2[shop].users[user];
@@ -503,7 +503,7 @@ async function adminPanel(){
     if(!shop||!user||pw.length<4){msg.textContent='填齊，密碼最少4位';return}
     if(shop!==S.shop&&S.role!=='owner'){msg.textContent='只有管理員可新增店舖';return}
     var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
-    await _fetch(DB+'/accounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent(user)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:await hash(pw,salt),salt:salt,role:role,created:new Date().toISOString(),by:S.user})});
+    await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent(user)+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:await hash(pw,salt),salt:salt,role:role,created:new Date().toISOString(),by:S.user})});
     logEvent('新增帳號 '+shop+'/'+user+' ('+role+')');msg.textContent='✅ 已新增 '+shop+'/'+user;
   };
   try{
@@ -536,7 +536,7 @@ async function adminPanel(){
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v6.0.0</span>
+        <span id="version-tag">v6.0.1</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
