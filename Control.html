@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Million 麵店 · 主理員後台 v6.0.6</title>
+<title>Million 麵店 · 主理員後台 v6.0.7</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025; --add: #673ab7;
@@ -127,7 +127,7 @@
     }
 </style>
 <script>
-/* v6.0.6 店舖登入+資料隔離+操作記錄 */
+/* v6.0.7 店舖登入+資料隔離+操作記錄 */
 (function(){
 var DB="https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app";
 var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||sessionStorage.getItem('pos6_session')||'null')}catch(e){}
@@ -163,7 +163,7 @@ async function ensurePartTimeUser(acc,shop){
   var users=(acc&&acc[shop]&&acc[shop].users)||null;
   if(!users||users['兼職'])return users?users['兼職']:null;
   var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
-  var rec={hash:await hash('123456',salt),salt:salt,role:'parttime',created:new Date().toISOString(),by:'v6.0.6'};
+  var rec={hash:await hash('123456',salt),salt:salt,role:'parttime',created:new Date().toISOString(),by:'v6.0.7'};
   var wr=await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent('兼職')+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)});
   if(!wr.ok)throw new Error('parttime create '+wr.status);
   users['兼職']=rec;return rec;
@@ -223,7 +223,7 @@ function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.6</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.7</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<select id="p6shop" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff"><option value="main">main（自己店）</option></select>'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
@@ -363,7 +363,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
 <!-- ══════════════════ PIN 登入畫面 ══════════════════ -->
 <div id="pinGate">
     <div style="font-size:2.5rem;">🍜</div>
-    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.6</small></h2>
+    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.7</small></h2>
     <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="輸入密碼">
     <div id="pinError"></div>
     <button id="pinBtn" onclick="checkPin()">進入</button>
@@ -372,7 +372,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
 <!-- ══════════════════ 主畫面 ══════════════════ -->
 <div id="app">
     <div class="topbar">
-        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.6</span></h1>
+        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.7</span></h1>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-success" onclick="seedDefaults()">📥 補齊預設資料</button>
             <button class="btn btn-plain" onclick="reloadMenu()">↻ 重新整理</button>
@@ -405,6 +405,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
         <!-- ✅ ver2.12.0 新增：點餐機「⚡ 簡易」頁的項目（新增/刪除/移動/改預設）跟顏色、文字大小、間距設定 -->
         <button class="tab-btn" data-cat="簡易設定" onclick="switchTab('簡易設定')">⚡ 簡易設定</button>
         <button class="tab-btn" data-cat="醬料按鈕" onclick="switchTab('醬料按鈕')">🌶 醬料按鈕</button>
+        <button class="tab-btn" data-cat="備注句子" onclick="switchTab('備注句子')">📝 備注句子</button>
         <button class="tab-btn" data-cat="登入設定" onclick="switchTab('登入設定')">🔐 登入設定</button>
     </div>
 
@@ -775,6 +776,20 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
         <div id="sauce-btn-list" style="margin-top:12px;"></div>
         <button class="btn" style="background:#eee;color:#444;margin-top:10px;" onclick="addSauceButton()">➕ 新增醬料</button>
         <button class="btn" style="background:#eee;color:#444;margin-top:10px;" onclick="resetSauceButtons()">↩️ 還原預設八粒</button>
+    </div>
+
+    <!-- 📝 v6.0.7 新增：備注句子設定（麵食類＋簡易共用） -->
+    <div id="remarkSection" class="print-config-panel" style="display: none;">
+        <h3><span>📝 備注句子設定（印俾廚師）</span>
+        <button class="btn btn-primary" onclick="saveRemarkPresets()">💾 儲存備注句子</button></h3>
+        <div style="background:#fff3e0;border:1px solid #ffcc80;border-radius:8px;padding:10px 14px;margin:12px 0 4px;font-size:0.85rem;color:#7a4a00;line-height:1.6;">
+        呢度打嘅句子，會喺點餐機每份麵嘅「備注」入面列出俾員工揀，揀咗印喺單上面俾廚師睇（麵食類同簡易都一樣）。
+        勾「可入時間」嗰句，員工揀咗之後可以入時間，例如「稍後取貨 6:30」。
+        可以用 ▲▼ 排次序、✕ 刪除、下面新增。改完撳「儲存備注句子」，點餐機 refresh 就用到。
+        「自己打字備注」永遠都有，唔使喺度設定。</div>
+        <div id="remark-preset-list" style="margin-top:12px;"></div>
+        <button class="btn" style="background:#eee;color:#444;margin-top:10px;" onclick="addRemarkPreset()">➕ 新增一句</button>
+        <button class="btn" style="background:#eee;color:#444;margin-top:10px;" onclick="resetRemarkPresets()">↩️ 還原預設兩句</button>
     </div>
 
     <!-- 🔥 ver2.11.0 新增：點餐機「人氣」頁固定搭配設定 -->
@@ -1566,6 +1581,41 @@ async function saveSauceButtons(){
  }catch(err){ toast('儲存失敗：'+err.message); }
 }
 
+/* 📝 v6.0.7：備注句子（存 easyConfig.remarkPresets，index 麵食類+簡易共用；儲存時合併，唔洗走其他設定） */
+const REMARK_PRESET_DEFAULT = [ {text:'熟戶多一點麵量',time:false}, {text:'稍後取貨',time:true} ];
+let remarkPresets = null;
+function normRemarkPreset(x){ return {text:String((x&&x.text)||'').trim(), time:!!(x&&x.time)}; }
+function renderRemarkPresets(){
+ if(remarkPresets===null) remarkPresets=REMARK_PRESET_DEFAULT.map(normRemarkPreset);
+ const box=document.getElementById('remark-preset-list'); if(!box) return;
+ box.innerHTML=remarkPresets.map((b,i)=>`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#f9f9f9;border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-bottom:8px;">
+  <div style="flex:1 1 220px;"><div class="field-label" style="margin:0 0 3px;">備注句子（揀咗就印呢句）</div><input class="field-input" value="${String(b.text).replace(/"/g,'&quot;')}" oninput="updRemarkPreset(${i},'text',this.value)"></div>
+  <label style="font-size:0.85rem;font-weight:900;padding-top:16px;"><input type="checkbox" ${b.time?'checked':''} onchange="updRemarkPreset(${i},'time',this.checked)"> 可入時間</label>
+  <div style="display:flex;gap:4px;padding-top:16px;">
+   <button onclick="moveRemarkPreset(${i},-1)" ${i===0?'disabled':''} style="background:#eee;border:none;border-radius:8px;padding:9px 11px;font-weight:bold;">▲</button>
+   <button onclick="moveRemarkPreset(${i},1)" ${i===remarkPresets.length-1?'disabled':''} style="background:#eee;border:none;border-radius:8px;padding:9px 11px;font-weight:bold;">▼</button>
+   <button onclick="removeRemarkPreset(${i})" style="background:#ffebee;color:#e53935;border:none;border-radius:8px;padding:9px 12px;font-weight:bold;">✕</button>
+  </div></div>`).join('')||'<div style="color:#999;">無預設句子（員工只可以用自己打字備注），按下面新增</div>';
+}
+function updRemarkPreset(i,f,v){ remarkPresets[i][f]=v; }
+function moveRemarkPreset(i,d){ const j=i+d; if(j<0||j>=remarkPresets.length)return; [remarkPresets[i],remarkPresets[j]]=[remarkPresets[j],remarkPresets[i]]; renderRemarkPresets(); }
+function removeRemarkPreset(i){ remarkPresets.splice(i,1); renderRemarkPresets(); }
+function addRemarkPreset(){ if(remarkPresets===null)remarkPresets=REMARK_PRESET_DEFAULT.map(normRemarkPreset); remarkPresets.push({text:'新備注',time:false}); renderRemarkPresets(); }
+function resetRemarkPresets(){ remarkPresets=REMARK_PRESET_DEFAULT.map(normRemarkPreset); renderRemarkPresets(); toast('已還原預設兩句（撳儲存先生效）'); }
+async function saveRemarkPresets(){
+ if(remarkPresets===null) remarkPresets=REMARK_PRESET_DEFAULT.map(normRemarkPreset);
+ const list=remarkPresets.map(normRemarkPreset).filter(b=>b.text);
+ if(new Set(list.map(b=>b.text)).size!==list.length){ toast('備注句子唔可以重覆'); return; }
+ try{
+  let cur={}; try{ const r=await fetch(EASY_URL+'?t='+Date.now()); const d=await r.json(); if(d&&typeof d==='object'&&!d.error) cur=d; }catch(e){}
+  cur.remarkPresets=list;
+  const res=await fetch(EASY_URL,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(cur)});
+  if(!res.ok) throw new Error('伺服器回應 '+res.status);
+  remarkPresets=list; renderRemarkPresets();
+  toast('✓ 備注句子已儲存！點餐機 refresh 就用到。');
+ }catch(err){ toast('儲存失敗：'+err.message); }
+}
+
 let easyNoodleColors = {};                // { 麵種名稱: {c1:'#色1', c2:'#色2或空'} }；沒有的就是沒設定
 let easyItems = null;                       // null＝雲端還沒有設定，顯示時用「全部麵食→全部湯品」當起點
 let easyStyle = { ...EASY_STYLE_DEFAULT };
@@ -1577,6 +1627,7 @@ async function loadEasy() {
             if (Array.isArray(data.items) && data.items.length > 0) easyItems = data.items.map(x => ({ key: x.key, cat: x.cat === '湯' ? '湯' : '面', cards: parseInt(x.cards) || 2, noodle: x.noodle || '', sauce: x.sauce || '' }));
             if (data.style) easyStyle = { ...EASY_STYLE_DEFAULT, ...data.style };
             if (Array.isArray(data.sauceButtons) && data.sauceButtons.length) sauceButtons = data.sauceButtons.map(normSauceBtn);
+            if (Array.isArray(data.remarkPresets)) remarkPresets = data.remarkPresets.map(normRemarkPreset).filter(b=>b.text);
             if (Array.isArray(data.noodleColors)) { easyNoodleColors = {}; data.noodleColors.forEach(x => { if (x && x.key && x.c1) easyNoodleColors[x.key] = { c1: x.c1, c2: x.c2 || '' }; }); }
         }
     } catch (e) { console.log('讀取簡易設定失敗，使用預設值'); }
@@ -1768,10 +1819,11 @@ async function saveEasy() {
         items: easyItems.map(x => ({ key: x.key, cat: x.cat, cards: x.cards, noodle: x.cat === '湯' ? '' : (x.noodle || ''), sauce: x.cat === '湯' ? '' : (x.sauce || '') })),
         style: easyStyle,
         sauceButtons: (sauceButtons===null?SAUCE_BTN_DEFAULT:sauceButtons).map(normSauceBtn).filter(b=>b.name),
+        remarkPresets: (remarkPresets===null?REMARK_PRESET_DEFAULT:remarkPresets).map(normRemarkPreset).filter(b=>b.text),
         noodleColors: Object.keys(easyNoodleColors).filter(k => easyNoodleColors[k].c1).map(k => ({ key: k, c1: easyNoodleColors[k].c1, c2: easyNoodleColors[k].c2 || '' }))
     };
     try {
-        try{ const cr=await fetch(EASY_URL+'?t='+Date.now()); const cd=await cr.json(); if(cd&&typeof cd==='object'&&!cd.error){ ['posAccounts','posMain','posShops'].forEach(k=>{ if(cd[k]!==undefined) payload[k]=cd[k]; }); } }catch(e){}
+        try{ const cr=await fetch(EASY_URL+'?t='+Date.now()); const cd=await cr.json(); if(cd&&typeof cd==='object'&&!cd.error){ ['posAccounts','posMain','posShops'].forEach(k=>{ if(cd[k]!==undefined) payload[k]=cd[k]; }); if(remarkPresets===null && Array.isArray(cd.remarkPresets)) payload.remarkPresets=cd.remarkPresets; } }catch(e){}
         const res = await fetch(EASY_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         if (!res.ok) {
             const hint = (res.status === 401 || res.status === 403) ? '（很可能是 Firebase 資料庫規則尚未開放 /easyConfig 節點的寫入權限）' : '';
@@ -2053,6 +2105,7 @@ function switchTab(cat) {
     document.getElementById('popularSection').style.display = 'none';
     document.getElementById('easySection').style.display = 'none';
     document.getElementById('sauceSection').style.display = 'none';
+    document.getElementById('remarkSection').style.display = 'none';
     document.getElementById('loginSection').style.display = 'none';
 
     if (cat === '列印設定') {
@@ -2082,6 +2135,11 @@ function switchTab(cat) {
     if (cat === '醬料按鈕') {
         document.getElementById('sauceSection').style.display = 'block';
         renderSauceButtons();
+        return;
+    }
+    if (cat === '備注句子') {
+        document.getElementById('remarkSection').style.display = 'block';
+        renderRemarkPresets();
         return;
     }
     if (cat === '人氣設定') {
