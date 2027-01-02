@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 6.0.6 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 6.0.7 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -409,7 +409,7 @@
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-/* v6.0.6 店舖登入+資料隔離+操作記錄 */
+/* v6.0.7 店舖登入+資料隔離+操作記錄（兼職登入按鈕：撳掣只問密碼） */
 (function(){
 var DB="https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app";
 var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||sessionStorage.getItem('pos6_session')||'null')}catch(e){}
@@ -445,7 +445,7 @@ async function ensurePartTimeUser(acc,shop){
   var users=(acc&&acc[shop]&&acc[shop].users)||null;
   if(!users||users['兼職'])return users?users['兼職']:null;
   var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
-  var rec={hash:await hash('123456',salt),salt:salt,role:'parttime',created:new Date().toISOString(),by:'v6.0.6'};
+  var rec={hash:await hash('123456',salt),salt:salt,role:'parttime',created:new Date().toISOString(),by:'v6.0.7'};
   var wr=await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent('兼職')+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)});
   if(!wr.ok)throw new Error('parttime create '+wr.status);
   users['兼職']=rec;return rec;
@@ -508,13 +508,20 @@ function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.6</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.7</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<select id="p6shop" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff"><option value="main">main（自己店）</option></select>'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<label style="display:flex;align-items:center;gap:8px;text-align:left;margin:8px 2px;font-size:15px;color:#333;cursor:pointer"><input id="p6remember" type="checkbox" style="width:20px;height:20px;flex-shrink:0">記住我（√＝記住店舖同用戶名，唔記密碼）</label>'
    +'<div id="p6err" style="color:#d93025;font-weight:bold;min-height:20px"></div>'
-   +'<button id="p6btn" style="width:100%;padding:13px;border:none;border-radius:12px;background:#1a73e8;color:#fff;font-size:17px;font-weight:900">登入</button></div>';
+   +'<button id="p6btn" style="width:100%;padding:13px;border:none;border-radius:12px;background:#1a73e8;color:#fff;font-size:17px;font-weight:900">登入</button>'
+   +'<button id="p6ptbtn" style="width:100%;padding:13px;margin-top:10px;border:none;border-radius:12px;background:#f57c00;color:#fff;font-size:17px;font-weight:900">🧑‍🍳 兼職登入</button>'
+   +'<div id="p6ptpanel" style="display:none;margin-top:10px;padding:12px;border:2px solid #f57c00;border-radius:12px;background:#fff8f0">'
+   +'<div style="font-weight:900;font-size:16px;margin-bottom:6px">兼職登入</div>'
+   +'<input id="p6ptpw" type="password" inputmode="numeric" placeholder="請輸入兼職密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;text-align:center">'
+   +'<div id="p6pterr" style="color:#d93025;font-weight:bold;min-height:20px"></div>'
+   +'<button id="p6ptok" style="width:100%;padding:13px;border:none;border-radius:12px;background:#f57c00;color:#fff;font-size:17px;font-weight:900">確認兼職登入</button>'
+   +'<button id="p6ptcancel" style="width:100%;padding:11px;margin-top:8px;border:2px solid #ccc;border-radius:12px;background:#fff;color:#333;font-size:15px;font-weight:bold">取消，返去一般登入</button></div></div>';
   document.body.appendChild(d);
   if(remembered&&remembered.user){document.getElementById('p6user').value=remembered.user;document.getElementById('p6remember').checked=true}
   var setup=false;
@@ -528,6 +535,29 @@ function showGate(){
     else if(shops.indexOf('main')>=0)sel.value='main';
     if(setup){document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖 main，資料沿用現有店）';document.getElementById('p6btn').textContent='建立管理員並登入'}
     else document.getElementById('p6msg').textContent='請選擇店舖，輸入用戶名、密碼';
+    var ptBtn=document.getElementById('p6ptbtn'),ptPanel=document.getElementById('p6ptpanel'),ptPw=document.getElementById('p6ptpw'),ptErr=document.getElementById('p6pterr');
+    if(setup){ptBtn.style.display='none'}
+    ptBtn.onclick=function(){ptPanel.style.display='block';ptErr.textContent='';ptPw.value='';setTimeout(function(){ptPw.focus()},50)};
+    document.getElementById('p6ptcancel').onclick=function(){ptPanel.style.display='none';ptPw.value='';ptErr.textContent=''};
+    async function ptLogin(){
+      var shop=document.getElementById('p6shop').value||'main',pw=ptPw.value;
+      if(pw.length<4){ptErr.textContent='請輸入兼職密碼（最少4位）';return}
+      try{
+        var acc2=await getAccounts();
+        if(!hasAnyUser(acc2)){ptErr.textContent='未建立管理員帳號，請先用上面建立管理員';return}
+        var users=(acc2&&acc2[shop]&&acc2[shop].users)||{};var u=users['兼職']||null;
+        if(!u&&pw==='123456'){u=await ensurePartTimeUser(acc2,shop)}
+        if(!u||await hash(pw,u.salt)!==u.hash){ptErr.textContent='兼職密碼錯誤，請再試';ptPw.value='';ptPw.focus();return}
+        var role=u.role||'parttime';
+        if(isControlPage()&&role!=='owner'&&role!=='admin'){ptErr.textContent='兼職唔可以入後台，請用主程式落單';return}
+        S={shop:shop,user:'兼職',role:role,remember:false};
+        saveSession();window.POS6.session=S;
+        logEvent('兼職登入');setPresence(true);cleanupOldLogs();
+        setTimeout(function(){location.reload()},350);
+      }catch(e){ptErr.textContent='連線失敗，請檢查網絡再試'}
+    }
+    document.getElementById('p6ptok').onclick=ptLogin;
+    ptPw.onkeydown=function(e){if(e.key==='Enter')ptLogin()};
     document.getElementById('p6btn').onclick=async function(){
       var shop=document.getElementById('p6shop').value||'main',user=document.getElementById('p6user').value.trim(),pw=document.getElementById('p6pw').value;
       var remember=document.getElementById('p6remember').checked;
@@ -562,7 +592,7 @@ function showGate(){
         setTimeout(function(){location.reload()},350);
       }catch(e){err.textContent='連線失敗，請檢查網絡再試'}
     };
-  }).catch(function(){document.getElementById('p6msg').textContent='連線錯誤：讀唔到帳號資料，請檢查網絡後重新整理再試';var b=document.getElementById('p6btn');b.disabled=true;b.textContent='連線錯誤，請重新整理'});
+  }).catch(function(){document.getElementById('p6msg').textContent='連線錯誤：讀唔到帳號資料，請檢查網絡後重新整理再試';var b=document.getElementById('p6btn');b.disabled=true;b.textContent='連線錯誤，請重新整理';var pb=document.getElementById('p6ptbtn');if(pb)pb.disabled=true});
 }
 
 })();
@@ -591,7 +621,7 @@ function showGate(){
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
         <button class="icon-btn" id="remark-btn" title="備注（寫咩印咩，印喺堂食/外賣大字上面）" onclick="openRemark()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📝備注</button>
         <button class="icon-btn" id="daily-settle-btn" title="每日結算（店主/經理）" onclick="openDailySettlement()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📊每日結算</button>
-        <span id="version-tag">v6.0.6</span>
+        <span id="version-tag">v6.0.7</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
