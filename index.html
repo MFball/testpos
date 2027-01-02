@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 6.0.7 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 6.0.8 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -297,6 +297,10 @@
     .easy-ta-btn { color: var(--easy-ta-off, #2e7d32); }
     .easy-ta-btn.on { background: var(--easy-ta-on, #3949ab); color: #fff; }
     /* ✅ ver5.9.16：麵種／醬料／加醬料／加料 全部排成同一行 */
+    .item-remark-row { display:flex; flex-wrap:wrap; gap:6px; padding:0 8px 8px; align-items:center; }
+    .item-remark-btn { flex:1 1 auto; padding:9px 6px; border-radius:10px; border:2px solid #ddd; background:#fff; font-weight:900; font-size:0.85rem; color:#444; }
+    .item-remark-btn.on { border-color:#e65100; background:#fff3e0; color:#e65100; }
+    .item-remark-input { flex:1 1 90px; min-width:80px; box-sizing:border-box; padding:9px; border:2px solid #ddd; border-radius:10px; font-size:15px; }
     .easy-fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--easy-field-gap, 6px); padding: 8px; }
     /* ✅ ver5.9.17：麵種／醬料／加醬料／加料 各自的底色（主理員後台「簡易設定」可以改，預設跟以前一樣的淺灰白） */
     .easy-sel-noodle { background: var(--easy-noodle-bg, #fafafa); }
@@ -508,7 +512,7 @@ function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.7</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.8</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<select id="p6shop" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff"><option value="main">main（自己店）</option></select>'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
@@ -621,7 +625,7 @@ function showGate(){
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
         <button class="icon-btn" id="remark-btn" title="備注（寫咩印咩，印喺堂食/外賣大字上面）" onclick="openRemark()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📝備注</button>
         <button class="icon-btn" id="daily-settle-btn" title="每日結算（店主/經理）" onclick="openDailySettlement()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📊每日結算</button>
-        <span id="version-tag">v6.0.7</span>
+        <span id="version-tag">v6.0.8</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -1578,6 +1582,7 @@ function showGate(){
                     .filter(([k,v]) => v > 0)
                     .map(([k,v]) => `${nameOf(k)}(${v*getItemRatio(k)}${getItemUnit(k,cloudPrintLang)})`);
                 if (adds.length) subLines.push(`+${adds.join('、')}`);
+                const _ir1 = itemRemarkText(item, cloudPrintLang); if (_ir1) subLines.push('📝' + _ir1);
 
                 return [nameLine, noodleSauceLine, ...subLines].join('\n');
             });
@@ -1595,6 +1600,7 @@ function showGate(){
                     .map(([k, v]) => `${nameOf(k)}(${v * getItemRatio(k)}${getItemUnit(k, cloudPrintLang)})`).join('、');
                 if (adds) notes.push('+' + adds);
                 if (item.noExtraKeys && item.noExtraKeys.length) notes.push((cloudPrintLang === 'zh' ? '不要：' : 'No: ') + item.noExtraKeys.map(nameOf).join('、'));
+                const _ir2 = itemRemarkText(item, cloudPrintLang); if (_ir2) notes.push('📝' + _ir2);
                 return { name: nameOf(item.mainKey), qty: item.qty, unit, options, notes, isTakeaway: !!item.isTakeaway };
             });
             const totalPrice = String(last.total || '0');
@@ -1861,6 +1867,20 @@ function showGate(){
         const b = document.getElementById('remark-btn');
         if (b) b.textContent = orderRemark.trim() ? ('📝' + orderRemark.trim().slice(0, 6)) : '📝備注';
     }
+    /* v6.0.8 每份麵備注：A熟戶多一點麵量 B稍後取貨(可入時間) C自己打字，可組合、再撳取消，印喺該品項下面俾廚師睇 */
+    function emptyItemRemark() { return { a:false, b:false, bTime:'', c:'' }; }
+    function normItemRemark(r) { r = r || {}; return { a:!!r.a, b:!!r.b, bTime:String(r.bTime||''), c:String(r.c||'') }; }
+    function itemRemarkText(item, lang) {
+        const r = normItemRemark(item && item.itemRemark); const parts = [];
+        if (r.a) parts.push(lang === 'en' ? 'Regular: extra noodles' : '熟戶多一點麵量');
+        if (r.b) parts.push((lang === 'en' ? 'Collect later' : '稍後取貨') + (r.bTime.trim() ? ' ' + r.bTime.trim() : ''));
+        if (r.c.trim()) parts.push(r.c.trim());
+        return parts.join(lang === 'en' ? ', ' : '、');
+    }
+    function toggleTempItemRemark(k) { tempItem.itemRemark = normItemRemark(tempItem.itemRemark); tempItem.itemRemark[k] = !tempItem.itemRemark[k]; renderCustomizePanel(); }
+    function setTempItemRemarkField(k, v) { tempItem.itemRemark = normItemRemark(tempItem.itemRemark); tempItem.itemRemark[k] = v; }
+    function easyToggleRemark(i, k) { const c = easyCards[i]; c.remark = normItemRemark(c.remark); c.remark[k] = !c.remark[k]; easyMaybeAutoOrder(i); renderEasyPanel(); }
+    function easySetRemarkField(i, k, v) { const c = easyCards[i]; c.remark = normItemRemark(c.remark); c.remark[k] = v; easyMaybeAutoOrder(i); easyRefreshCard(i); }
     function openRemark() { document.getElementById('remark-text').value = orderRemark; document.getElementById('remark-modal').style.display = 'flex'; }
     function closeRemark() { document.getElementById('remark-modal').style.display = 'none'; }
     function sauceBaseOf(k) { return String(k || '').replace(/ (多|少)$/, ''); }
@@ -1969,7 +1989,7 @@ function showGate(){
             + `<div style="color:#888;font-size:0.85rem;line-height:1.6;">資料：呢部裝置今日訂單記錄${cloudOk ? '＋雲端今日訂單（自動去重）' : '（⚠️雲端讀唔到，只計呢部裝置）'}。分類/種類金額係折扣前品項金額，同總數可能有少少差（活動折扣）。雲端單（其他裝置/顧客自助）只有總數，逐款金額顯示「—」。未放行嘅待確認付款單唔計。</div>`;
     }
     function closeDailySettlement() { document.getElementById('daily-settle-modal').style.display = 'none'; }
-    window.__pos606 = { itemNeedsSauceChoice, ensureSauceChoice, computeSettlement, setOrderRemark, getRemark: () => orderRemark };
+    window.__pos606 = { itemNeedsSauceChoice, ensureSauceChoice, computeSettlement, setOrderRemark, getRemark: () => orderRemark, itemRemarkText, emptyItemRemark, normItemRemark };
 
     async function handleNoReceipt() {
         if (cart.length === 0) return;
@@ -2240,6 +2260,7 @@ function showGate(){
                 .map(([key, value]) => `${getName(key)}(${value * getItemRatio(key)}${getItemUnit(key, printLang)})`).join('、');
             if (adds) notes.push('+' + adds);
             if (item.noExtraKeys && item.noExtraKeys.length) notes.push((printLang === 'zh' ? '不要：' : 'No: ') + item.noExtraKeys.map(getName).join('、'));
+            const _ir3 = itemRemarkText(item, printLang); if (_ir3) notes.push('📝' + _ir3);
 
             const mainPx = printLang === 'en' ? Math.round(bodyPx * 1.1) : Math.round(bodyPx * 1.3);
             const diningLabel = isMixedDining ? (printLang === 'zh' ? (item.isTakeaway ? ' 【包】' : ' 【食】') : (item.isTakeaway ? ' [TAKEAWAY]' : ' [DINE-IN]')) : '';
@@ -2471,6 +2492,8 @@ function showGate(){
                 }
             }
 
+            const _ir4 = itemRemarkText(item, printLang);
+            if (_ir4) { cmds.push({ type:'text', text:'📝' + _ir4, font:`bold ${notePx}px sans-serif`, x:centerX, y, align:'center', maxW }); y += notePx + 14; }
             /* ✅ ver5.9.10：每個品項印出自己的金額（單價×份數，已含加料；外賣附加費另外一行） */
             if (showPriceNow) {
                 cmds.push({ type:'text', text:'$' + (item.price * item.qty).toFixed(2), font:'bold 32px sans-serif', x:centerX, y, align:'center', maxW });
@@ -2735,7 +2758,7 @@ function showGate(){
             item = { mainKey: key, sizeKey: '', noodleKey: '', sauceKeys: [], specialKeys: [], noExtraKeys: [], additionKeys: {}, qty: 1, category: '小食', isTakeaway: false };
         } else {
             /* ✅ 用該卡片實際隨機到的麵種／醬料下單，跟畫面顯示的組合一致 */
-            item = { mainKey: key, sizeKey: '小的', noodleKey: pick.noodleKey, sauceKeys: [pick.sauceKey], specialKeys: [], noExtraKeys: [], additionKeys: {}, qty: 1, category: '面', isTakeaway: false };
+            item = { mainKey: key, sizeKey: '小的', noodleKey: pick.noodleKey, sauceKeys: [pick.sauceKey], specialKeys: [], noExtraKeys: [], additionKeys: {}, qty: 1, category: '面', isTakeaway: false, itemRemark: emptyItemRemark() };
         }
         item.price = computeBasePrice(item.mainKey, item.sizeKey, item.category);
         if (!await ensureSauceChoice([item])) return;
@@ -2856,7 +2879,7 @@ function showGate(){
             tempItem = { mainKey: key, sizeKey: '', noodleKey: '', sauceKeys: [], specialKeys: [], noExtraKeys: [], additionKeys: {}, qty: 1, category: '小食', isTakeaway: false };
         } else {
             /* 麵食類：預設「面薄、辣椒、小份、堂食」— 收銀員可直接按確認出收據，也可以再點一下修改 */
-            tempItem = { mainKey: key, sizeKey: '小的', noodleKey: Object.keys(config.noodleTypeImgs)[0] || '面薄', sauceKeys: ['辣椒'], specialKeys: [], noExtraKeys: [], additionKeys: {}, qty: 1, category: '面', isTakeaway: false };
+            tempItem = { mainKey: key, sizeKey: '小的', noodleKey: Object.keys(config.noodleTypeImgs)[0] || '面薄', sauceKeys: ['辣椒'], specialKeys: [], noExtraKeys: [], additionKeys: {}, qty: 1, category: '面', isTakeaway: false, itemRemark: emptyItemRemark() };
         }
         renderSideList();
         renderCustomizePanel();
@@ -3004,6 +3027,17 @@ function showGate(){
                     <div class="qty-ctrl"><button class="qty-btn2" onclick="changeTempAddQty('${a.key}',-1)">-</button><span class="qty-val2">${t.additionKeys[a.key]||0}</span><button class="qty-btn2" onclick="changeTempAddQty('${a.key}',1)">+</button></div>
                 </div>`).join('')}
             </div></div>`;
+            if (t.category === '面') {
+                const r = normItemRemark(t.itemRemark);
+                html += `<div class="section"><div class="section-label">📝 ${userLang==='zh'?'備注（印俾廚師，可多選）':'Remark for chef (multi-select)'}</div>
+                <div class="chip-row">
+                    <button class="chip warn ${r.a?'selected':''}" onclick="toggleTempItemRemark('a')">A ${userLang==='zh'?'熟戶多一點麵量':'Regular: extra noodles'}</button>
+                    <button class="chip warn ${r.b?'selected':''}" onclick="toggleTempItemRemark('b')">B ${userLang==='zh'?'稍後取貨':'Collect later'}</button>
+                    ${r.b ? `<input class="item-remark-input" style="flex:0 1 110px" placeholder="${userLang==='zh'?'時間 e.g. 6:30':'Time e.g. 6:30'}" value="${escHtml6(r.bTime)}" oninput="setTempItemRemarkField('bTime', this.value)">` : ''}
+                </div>
+                <input class="item-remark-input" style="width:100%;margin-top:8px" placeholder="C ${userLang==='zh'?'自己打字備注（寫咩印咩，可留空）':'Type your own remark (optional)'}" value="${escHtml6(r.c)}" oninput="setTempItemRemarkField('c', this.value)">
+                </div>`;
+            }
         }
 
         /* ✅ ver5.9.33：份數已搬去品名旁邊（cz-qty），下面唔再重複 */
@@ -3112,7 +3146,7 @@ function showGate(){
         const finalItem = {
             ...tempItem, price: unitPrice,
             sauceKeys: [...tempItem.sauceKeys], specialKeys: [...tempItem.specialKeys],
-            noExtraKeys: [...tempItem.noExtraKeys], additionKeys: {...tempItem.additionKeys}
+            noExtraKeys: [...tempItem.noExtraKeys], additionKeys: {...tempItem.additionKeys}, itemRemark: normItemRemark(tempItem.itemRemark)
         };
         const wasEditing = editingIndex >= 0;
         const addedMainKey = tempItem.mainKey;
@@ -3164,6 +3198,7 @@ function showGate(){
                 ${item.specialKeys && item.specialKeys.length ? `<div style="color:#f57c00; font-weight:900;">★ ${item.specialKeys.map(k=>getItemName(k)).join(', ')}</div>` : ''}
                 ${adds ? `<div style="color:var(--add); font-weight:bold;">+ ${adds}</div>` : ''}
                 ${item.noExtraKeys && item.noExtraKeys.length ? `<div style="color:red;">[不要: ${item.noExtraKeys.map(k=>getItemName(k)).join(', ')}]</div>` : ''}
+                ${itemRemarkText(item, userLang) ? `<div style="color:#e65100; font-weight:900;">📝 ${escHtml6(itemRemarkText(item, userLang))}</div>` : ''}
                 <div style="font-weight:bold; color:var(--price-tag);">$${line.toFixed(2)}</div>
                 </div><div class="cart-ctrls">
                 <div style="display:flex; align-items:center; background:#eee; border-radius:10px;"><button class="qty-btn" onclick="changeCartQty(${idx},-1)">-</button><span style="padding:0 10px; font-weight:bold;">${item.qty}</span><button class="qty-btn" onclick="changeCartQty(${idx},1)">+</button></div>
@@ -3491,8 +3526,8 @@ function showGate(){
         // ✅ ver5.9.17：加料改成多選（adds 是勾選的加料清單）；分湯只有外賣，所以預設醬料是分湯時直接設成外賣
         // ✅ ver5.9.23 更新二：記低呢張卡嘅預設組合（_def，例如面薄／辣椒／堂食／小）同 _autoOrdered 旗標，
         //    之後只要改咗任何一樣同預設唔同，就自動當落單 1 份（見 easyMaybeAutoOrder），列印/清空後重新初始化先至回復。
-        const card = { key, cat, size: '小的', noodle, sauce, sauce2: '', sauces: [sauce], adds: [], noExtra: [], specials: [], qty: 0, takeaway: (sauce === '分湯'), _autoOrdered: false };
-        card._def = { size: card.size, noodle: card.noodle, sauce: card.sauce, sauce2: '', sauces: [sauce], adds: [], noExtra: [], specials: [], takeaway: card.takeaway };
+        const card = { key, cat, size: '小的', noodle, sauce, sauce2: '', sauces: [sauce], adds: [], noExtra: [], specials: [], remark: emptyItemRemark(), qty: 0, takeaway: (sauce === '分湯'), _autoOrdered: false };
+        card._def = { size: card.size, noodle: card.noodle, sauce: card.sauce, sauce2: '', sauces: [sauce], adds: [], noExtra: [], specials: [], remark: emptyItemRemark(), takeaway: card.takeaway };
         return card;
     }
     function initEasyCards() {
@@ -3545,6 +3580,12 @@ function showGate(){
                 <div class="easy-ta" onclick="event.stopPropagation()"><button class="easy-ta-btn ${c.takeaway ? 'on' : ''}" id="easy-ta-${i}" onclick="easyToggleTa(${i})">${c.takeaway ? (zh ? '🥡 外賣' : '🥡 Takeaway') : (zh ? '🍽 堂食' : '🍽 Dine-in')}</button></div>
             </div>
             ${fields}
+            ${c.cat !== '湯' ? (() => { const r = normItemRemark(c.remark); return `<div class="item-remark-row">
+                <button class="item-remark-btn ${r.a?'on':''}" onclick="easyToggleRemark(${i},'a')">📝A ${zh?'熟戶多麵':'Extra noodles'}</button>
+                <button class="item-remark-btn ${r.b?'on':''}" onclick="easyToggleRemark(${i},'b')">B ${zh?'稍後取貨':'Collect later'}</button>
+                ${r.b ? `<input class="item-remark-input" style="flex:0 1 86px" placeholder="${zh?'時間':'Time'}" value="${escHtml6(r.bTime)}" oninput="easySetRemarkField(${i},'bTime',this.value)">` : ''}
+                <input class="item-remark-input" placeholder="C ${zh?'打字備注':'Remark'}" value="${escHtml6(r.c)}" oninput="easySetRemarkField(${i},'c',this.value)">
+            </div>`; })() : ''}
         </div>`;
     }
     function easyGroupHtml(it) {
@@ -3590,7 +3631,7 @@ function showGate(){
         const d = c._def; if (!d) return true;
         const sameArr = (a, b) => (a || []).length === (b || []).length && (a || []).every(x => (b || []).includes(x));
         return c.size === d.size && c.noodle === d.noodle && sameArr(c.sauces || [c.sauce], d.sauces || [d.sauce])
-            && c.takeaway === d.takeaway && sameArr(c.adds, d.adds) && sameArr(c.noExtra, d.noExtra) && sameArr(c.specials, d.specials);
+            && c.takeaway === d.takeaway && sameArr(c.adds, d.adds) && sameArr(c.noExtra, d.noExtra) && sameArr(c.specials, d.specials) && !itemRemarkText({ itemRemark: c.remark }, 'zh');
     }
     function easyMaybeAutoOrder(i) {
         const c = easyCards[i]; if (!c || c._autoOrdered) return;
@@ -3684,6 +3725,7 @@ function showGate(){
                 if (adds.length) opts.push((zh ? '加：' : '+') + adds.map(k => getItemName(k)).join(zh ? '、' : ', '));
                 if (it.specialKeys && it.specialKeys.length) opts.push('★ ' + it.specialKeys.map(k => getItemName(k)).join(zh ? '、' : ', '));
                 if (it.noExtraKeys && it.noExtraKeys.length) opts.push('🚫 ' + (zh ? '不要：' : 'No: ') + it.noExtraKeys.map(k => getItemName(k)).join(zh ? '、' : ', '));
+                const _ir5 = itemRemarkText(it, userLang); if (_ir5) opts.push('📝 ' + _ir5);
                 return `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name">${getItemName(it.mainKey)}（${getItemName(it.sizeKey)}）${it.isTakeaway ? ' 🥡' : ' 🍽'}</div><div class="easy-sum-opt">${opts.join(' · ')}</div></div><div class="easy-sum-price">×${it.qty}<small>$${easyItemLine(it).toFixed(2)}</small></div></div>`;
             }).join('') + (totals.discount > 0 ? `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name" style="color:#e65100;">🎉 ${zh ? '活動優惠' : 'Promotion'}</div></div><div class="easy-sum-price" style="color:#e65100;">-$${totals.discount.toFixed(2)}</div></div>` : '');
         document.getElementById('easy-sum-total').innerHTML = `<span>${zh ? '總金額' : 'Total'}</span><span>$${(items.length ? totals.final : 0).toFixed(2)}</span>`;
@@ -3962,7 +4004,7 @@ function showGate(){
             noodleKey: c.cat === '湯' ? '湯品' : c.noodle,
             sauceKeys: c.cat === '湯' ? ['湯'] : [...(c.sauces || [c.sauce, c.sauce2].filter(Boolean))],
             specialKeys: [...(c.specials || [])], noExtraKeys: [...(c.noExtra || [])], additionKeys: easyAddObj(c),   // ✅ ver5.9.23 更新一：特別要求跟單列印
-            price: easyUnitPrice(c), qty: c.qty, category: c.cat, isTakeaway: c.takeaway
+            price: easyUnitPrice(c), qty: c.qty, category: c.cat, isTakeaway: c.takeaway, itemRemark: normItemRemark(c.remark)
         }));
     }
     function updateEasyBar() {
