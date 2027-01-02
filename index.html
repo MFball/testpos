@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 6.0.9 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 6.1.0 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -512,7 +512,7 @@ function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.9</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.1.0</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<select id="p6shop" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff"><option value="main">main（自己店）</option></select>'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
@@ -625,7 +625,7 @@ function showGate(){
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
         <button class="icon-btn" id="remark-btn" title="備注（寫咩印咩，印喺堂食/外賣大字上面）" onclick="openRemark()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📝備注</button>
         <button class="icon-btn" id="daily-settle-btn" title="每日結算（店主/經理）" onclick="openDailySettlement()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📊每日結算</button>
-        <span id="version-tag">v6.0.9</span>
+        <span id="version-tag">v6.1.0</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -736,6 +736,14 @@ function showGate(){
             <div id="easy-add-title" style="font-weight:900; font-size:1.15rem; margin-bottom:10px;">加料</div>
             <div id="easy-add-list" style="overflow-y:auto; flex:1;"></div>
             <button class="bb-btn" style="background:var(--primary); margin-top:12px; flex:none; width:100%;" onclick="closeEasyAdd()">✅ 完成</button>
+        </div>
+    </div>
+    <!-- v6.1.0：簡易備注彈窗（跟加料一樣另一表彈出選擇，唔再喺卡下面展開） -->
+    <div id="easy-remark-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:3000; align-items:center; justify-content:center;" onclick="closeEasyRemark()">
+        <div style="background:#fff; border-radius:16px; padding:16px; width:min(92vw,420px); max-height:80vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
+            <div id="easy-remark-title" style="font-weight:900; font-size:1.15rem; margin-bottom:10px;">備注</div>
+            <div id="easy-remark-list" style="overflow-y:auto; flex:1;"></div>
+            <button class="bb-btn" style="background:var(--primary); margin-top:12px; flex:none; width:100%;" onclick="closeEasyRemark()">✅ 完成</button>
         </div>
     </div>
     <!-- ✅ ver5.9.40：簡易醬料彈出視窗（取代下拉列表） -->
@@ -1902,10 +1910,42 @@ function showGate(){
     }
     function toggleTempItemRemark(pi) { tempItem.itemRemark = toggleRemarkPreset(tempItem.itemRemark, getRemarkPresets()[pi]); renderCustomizePanel(); }
     function setTempItemRemarkField(k, v) { tempItem.itemRemark = normItemRemark(tempItem.itemRemark); tempItem.itemRemark[k] = v; }
-    let easyRemarkOpen = {};   /* 簡易每張卡備注摺疊狀態，預設收起 */
-    function easyToggleRemarkOpen(i) { easyRemarkOpen[i] = !easyRemarkOpen[i]; renderEasyPanel(); }
-    function easyToggleRemark(i, pi) { const c = easyCards[i]; c.remark = toggleRemarkPreset(c.remark, getRemarkPresets()[pi]); easyMaybeAutoOrder(i); renderEasyPanel(); }
-    function easySetRemarkField(i, k, v) { const c = easyCards[i]; c.remark = normItemRemark(c.remark); c.remark[k] = v; easyMaybeAutoOrder(i); easyRefreshCard(i); }
+    /* v6.1.0 簡易備注彈窗：跟加料一樣撳掣彈出另一表勾選，✅完成或撳窗外關閉，選擇保留 */
+    let easyRemarkTarget = -1;
+    function easyRemarkLabel(c) { const n = remarkSelCount(c.remark); return '📝' + (n ? ' 已選' + n : ''); }
+    function easyRemarkBtnSync(i) { const b = document.getElementById('easy-remarkbtn-' + i); if (b && easyCards[i]) { b.innerText = easyRemarkLabel(easyCards[i]); b.classList.toggle('on', remarkSelCount(easyCards[i].remark) > 0); } }
+    function openEasyRemark(i) {
+        easyRemarkTarget = i;
+        document.getElementById('easy-remark-title').innerText = (userLang === 'zh' ? '備注（可多選）：' : 'Remark (multi): ') + getItemName(easyCards[i].key);
+        easyRemarkRows();
+        document.getElementById('easy-remark-modal').style.display = 'flex';
+    }
+    function easyRemarkRows() {
+        const c = easyCards[easyRemarkTarget]; if (!c) return;
+        const zh = userLang === 'zh'; const r = normItemRemark(c.remark);
+        document.getElementById('easy-remark-list').innerHTML =
+            getRemarkPresets().map((pr, pi) =>
+                `<div class="easy-add-row" onclick="toggleEasyRemarkKey(${pi})"><span class="easy-add-check">${r.sel.some(x=>x.text===pr.text) ? '✅' : '⬜'}</span><span class="easy-add-name">${escHtml6(pr.text)}</span></div>`).join('')
+            + (r.sel.some(x=>x.time) ? `<div style="padding:10px 8px 2px;"><input class="item-remark-input" style="width:100%" placeholder="${zh?'時間 e.g. 6:30':'Time e.g. 6:30'}" value="${escHtml6(r.bTime)}" oninput="easyRemarkSetField('bTime',this.value)"></div>` : '')
+            + `<div style="padding:10px 8px 2px;"><input class="item-remark-input" style="width:100%" placeholder="${zh?'自己打字備注（寫咩印咩，可留空）':'Type your own remark (optional)'}" value="${escHtml6(r.c)}" oninput="easyRemarkSetField('c',this.value)"></div>`;
+    }
+    function toggleEasyRemarkKey(pi) {
+        const c = easyCards[easyRemarkTarget]; if (!c) return;
+        c.remark = toggleRemarkPreset(c.remark, getRemarkPresets()[pi]);
+        easyRemarkRows(); easyRemarkBtnSync(easyRemarkTarget);
+        easyMaybeAutoOrder(easyRemarkTarget); easyRefreshCard(easyRemarkTarget);
+    }
+    function easyRemarkSetField(k, v) {
+        const c = easyCards[easyRemarkTarget]; if (!c) return;
+        c.remark = normItemRemark(c.remark); c.remark[k] = v;
+        easyRemarkBtnSync(easyRemarkTarget);
+        easyMaybeAutoOrder(easyRemarkTarget); easyRefreshCard(easyRemarkTarget);
+    }
+    function closeEasyRemark() {
+        document.getElementById('easy-remark-modal').style.display = 'none';
+        easyRemarkTarget = -1;
+        renderEasyPanel();   /* 卡面顯示已揀備注摘要 */
+    }
     function openRemark() { document.getElementById('remark-text').value = orderRemark; document.getElementById('remark-modal').style.display = 'flex'; }
     function closeRemark() { document.getElementById('remark-modal').style.display = 'none'; }
     function sauceBaseOf(k) { return String(k || '').replace(/ (多|少)$/, ''); }
@@ -3595,7 +3635,7 @@ function showGate(){
             const nk = Object.keys(config.noodleTypeImgs);
             const noodleList = (nk.includes(c.noodle) ? nk : [c.noodle, ...nk]).map(k => [k, getItemName(k)]);
             const rCountE = remarkSelCount(c.remark);
-            const remarkSel = `<div class="easy-field"><span>${lbl('備注', 'Remark')}</span><button class="easy-sel ${rCountE?'on':''}" id="easy-remarkbtn-${i}" onclick="easyToggleRemarkOpen(${i})">📝${rCountE ? ' 已選' + rCountE : ''} ${easyRemarkOpen[i] ? '▴' : '▾'}</button></div>`;
+            const remarkSel = `<div class="easy-field"><span>${lbl('備注', 'Remark')}</span><button class="easy-sel ${rCountE?'on':''}" id="easy-remarkbtn-${i}" onclick="openEasyRemark(${i})">${easyRemarkLabel(c)}</button></div>`;
             fields = `<div class="easy-fields" style="grid-template-columns:0.7fr 0.95fr 1.5fr 0.95fr 0.85fr;">
                 ${sizeSel}
                 <label class="easy-field"><span>${lbl('麵種', 'Noodle')}</span><button class="easy-sel easy-sel-noodle easy-noodle-btn" id="easy-noodle-${i}" style="${easyNoodleStyle(c.noodle)}" onclick="openEasyNoodle(${i})">${getItemName(c.noodle)}${(c.specials && c.specials.length) ? ' ★' + c.specials.length : ''} ▾</button></label>
@@ -3616,11 +3656,7 @@ function showGate(){
                 <div class="easy-ta" onclick="event.stopPropagation()"><button class="easy-ta-btn ${c.takeaway ? 'on' : ''}" id="easy-ta-${i}" onclick="easyToggleTa(${i})">${c.takeaway ? (zh ? '🥡 外賣' : '🥡 Takeaway') : (zh ? '🍽 堂食' : '🍽 Dine-in')}</button></div>
             </div>
             ${fields}
-            ${c.cat !== '湯' && easyRemarkOpen[i] ? (() => { const r = normItemRemark(c.remark); return `<div class="item-remark-row">
-                ${getRemarkPresets().map((pr, pi) => `<button class="item-remark-btn ${r.sel.some(x=>x.text===pr.text)?'on':''}" onclick="easyToggleRemark(${i},${pi})">📝${escHtml6(pr.text)}</button>`).join('')}
-                ${r.sel.some(x=>x.time) ? `<input class="item-remark-input" style="flex:0 1 86px" placeholder="${zh?'時間':'Time'}" value="${escHtml6(r.bTime)}" oninput="easySetRemarkField(${i},'bTime',this.value)">` : ''}
-                <input class="item-remark-input" placeholder="${zh?'自己打字備注':'Type remark'}" value="${escHtml6(r.c)}" oninput="easySetRemarkField(${i},'c',this.value)">
-            </div>`; })() : (c.cat !== '湯' && itemRemarkText({itemRemark:c.remark}, userLang) ? `<div style="padding:0 8px 8px;color:#e65100;font-weight:900;font-size:0.85rem;">📝 ${escHtml6(itemRemarkText({itemRemark:c.remark}, userLang))}</div>` : '')}
+            ${c.cat !== '湯' && itemRemarkText({itemRemark:c.remark}, userLang) ? `<div style="padding:0 8px 8px;color:#e65100;font-weight:900;font-size:0.85rem;">📝 ${escHtml6(itemRemarkText({itemRemark:c.remark}, userLang))}</div>` : ''}
         </div>`;
     }
     function easyGroupHtml(it) {
