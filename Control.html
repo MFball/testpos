@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Million 麵店 · 主理員後台 v6.0.7</title>
+<title>Million 麵店 · 主理員後台 v6.0.8</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025; --add: #673ab7;
@@ -127,7 +127,7 @@
     }
 </style>
 <script>
-/* v6.0.7 店舖登入+資料隔離+操作記錄 */
+/* v6.0.8 店舖登入+資料隔離+操作記錄 */
 (function(){
 var DB="https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app";
 var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||sessionStorage.getItem('pos6_session')||'null')}catch(e){}
@@ -163,7 +163,7 @@ async function ensurePartTimeUser(acc,shop){
   var users=(acc&&acc[shop]&&acc[shop].users)||null;
   if(!users||users['兼職'])return users?users['兼職']:null;
   var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
-  var rec={hash:await hash('123456',salt),salt:salt,role:'parttime',created:new Date().toISOString(),by:'v6.0.7'};
+  var rec={hash:await hash('123456',salt),salt:salt,role:'parttime',created:new Date().toISOString(),by:'v6.0.8'};
   var wr=await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent('兼職')+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)});
   if(!wr.ok)throw new Error('parttime create '+wr.status);
   users['兼職']=rec;return rec;
@@ -223,7 +223,7 @@ function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.7</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.8</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<select id="p6shop" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff"><option value="main">main（自己店）</option></select>'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
@@ -363,7 +363,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
 <!-- ══════════════════ PIN 登入畫面 ══════════════════ -->
 <div id="pinGate">
     <div style="font-size:2.5rem;">🍜</div>
-    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.7</small></h2>
+    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.8</small></h2>
     <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="輸入密碼">
     <div id="pinError"></div>
     <button id="pinBtn" onclick="checkPin()">進入</button>
@@ -372,7 +372,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
 <!-- ══════════════════ 主畫面 ══════════════════ -->
 <div id="app">
     <div class="topbar">
-        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.7</span></h1>
+        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.8</span></h1>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-success" onclick="seedDefaults()">📥 補齊預設資料</button>
             <button class="btn btn-plain" onclick="reloadMenu()">↻ 重新整理</button>
@@ -634,7 +634,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
         </h3>
         <div style="background:#fff8e1; border:1px solid #ffe08a; border-radius:8px; padding:10px 14px; margin:12px 0 4px; font-size:0.85rem; color:#8a6d00; line-height:1.6;">
             ⚠️ 活動要「啟用」勾選、而且目前時間落在開始～結束範圍內才會生效。
-            顧客點餐頁面、收銀機結帳時都會自動依照這裡的設定套用折扣，兩邊算出來的優惠價一定一致。
+            顧客點餐頁面、收銀機結帳時都會自動依照這裡的設定加價或減價，兩邊算出來的價錢一定一致。
         </div>
         <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
 
@@ -653,8 +653,8 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
             </div>
         </div>
 
-        <div class="field-label" style="margin-top:20px;">買滿多少份減多少錢（自己新增/刪除檔位，方便日後改成不同優惠）</div>
-        <div style="font-size:0.8rem; color:#888; margin:-4px 0 10px;">例如：只設買滿2份減$2——結帳時買2碗減$2、買3碗自動變減$3、買4碗自動變減$4，以此類推，超過最高檔位後每多1份自動再多折$1，不需要每個數量都手動新增檔位；如果之後想改成不一樣的折法，可以自己新增更多檔位當作特別的門檻</div>
+        <div class="field-label" style="margin-top:20px;">買滿多少份，加價定減價（每檔一列揀加價或減價，再填金額；自己新增/刪除檔位）</div>
+        <div style="font-size:0.8rem; color:#888; margin:-4px 0 10px;">例如：買滿2份揀減價$2——買2碗減$2、買3碗自動減$3、買4碗減$4；揀加價$2就買2碗加$2、買3碗加$3、買4碗加$4，同一規律。每檔只揀加價或減價其中一樣，不同檔位可以自由配搭（例如2份減價、5份加價）。金額填0或留空即係唔調整。</div>
         <div id="promo-tiers-list" style="margin-bottom:10px;"></div>
         <button class="btn" style="background:#eee; color:#444;" onclick="addPromoTier()">➕ 新增檔位</button>
 
@@ -778,7 +778,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
         <button class="btn" style="background:#eee;color:#444;margin-top:10px;" onclick="resetSauceButtons()">↩️ 還原預設八粒</button>
     </div>
 
-    <!-- 📝 v6.0.7 新增：備注句子設定（麵食類＋簡易共用） -->
+    <!-- 📝 v6.0.8 新增：備注句子設定（麵食類＋簡易共用） -->
     <div id="remarkSection" class="print-config-panel" style="display: none;">
         <h3><span>📝 備注句子設定（印俾廚師）</span>
         <button class="btn btn-primary" onclick="saveRemarkPresets()">💾 儲存備注句子</button></h3>
@@ -1259,12 +1259,27 @@ function testPrint() {
 /* ═══════════════════════════════════════════════════
    活動優惠設定
    ═══════════════════════════════════════════════════ */
+/* v6.0.8 活動一列揀加價/減價：每檔 {qty, mode:'add'|'minus', amount}。
+   舊設定 {qty, discount} 自動當減價；兩列版 {discount, surcharge} 按淨額換一列。 */
+function normalizePromoTier(t) {
+    t = t || {};
+    const qty = Math.max(1, parseInt(t.qty) || 1);
+    if (t.mode === 'add' || t.mode === 'minus') {
+        const raw = (t.amount !== undefined && t.amount !== null && t.amount !== '') ? t.amount : t.discount;
+        return { qty, mode: t.mode, amount: Math.max(0, parseFloat(raw) || 0) };
+    }
+    if (t.surcharge !== undefined) {
+        const net = (Math.max(0, parseFloat(t.surcharge) || 0)) - (Math.max(0, parseFloat(t.discount) || 0));
+        return { qty, mode: net > 0 ? 'add' : 'minus', amount: Math.abs(net) };
+    }
+    return { qty, mode: 'minus', amount: Math.max(0, parseFloat(t.discount) || 0) };
+}
 async function loadPromotion() {
     try {
         const res = await fetch(PROMOTION_URL + '?t=' + Date.now());
         const data = await res.json();
         if (res.ok && data && !data.error) {
-            promotionConfig = { ...promotionConfig, ...data, tiers: data.tiers || [], excludedItems: data.excludedItems || [] };
+            promotionConfig = { ...promotionConfig, ...data, tiers: (data.tiers || []).map(normalizePromoTier), excludedItems: data.excludedItems || [] };
         }
     } catch (err) {
         console.log('讀取活動設定失敗，使用預設值：', err.message);
@@ -1363,17 +1378,22 @@ function renderPromoTiers() {
     const list = document.getElementById('promo-tiers-list');
     list.innerHTML = promotionConfig.tiers.length === 0
         ? '<div style="color:#999; font-size:0.85rem; margin-bottom:8px;">還沒有設定任何檔位，按下面「新增檔位」開始設定</div>'
-        : promotionConfig.tiers.map((t, i) => `
+        : promotionConfig.tiers.map((rawT, i) => { const t = normalizePromoTier(rawT); return `
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
                 <span>買滿</span>
                 <input type="number" min="1" class="field-input" style="width:80px;" value="${t.qty}" onchange="updatePromoTier(${i}, 'qty', this.value)">
-                <span>份，減 $</span>
-                <input type="number" min="0" step="0.1" class="field-input" style="width:80px;" value="${t.discount}" onchange="updatePromoTier(${i}, 'discount', this.value)">
+                <span>份，</span>
+                <select class="field-input" style="width:96px;" onchange="updatePromoTier(${i}, 'mode', this.value)">
+                    <option value="minus" ${t.mode === 'minus' ? 'selected' : ''}>減價</option>
+                    <option value="add" ${t.mode === 'add' ? 'selected' : ''}>加價</option>
+                </select>
+                <span>$</span>
+                <input type="number" min="0" step="0.1" class="field-input" style="width:80px;" value="${t.amount}" onchange="updatePromoTier(${i}, 'amount', this.value)">
                 <button onclick="removePromoTier(${i})" style="background:#ffebee; color:#e53935; border:none; border-radius:8px; padding:8px 12px; font-weight:bold;">✕</button>
-            </div>`).join('');
+            </div>`; }).join('');
 }
 function addPromoTier() {
-    promotionConfig.tiers.push({ qty: 2, discount: 2 });
+    promotionConfig.tiers.push({ qty: 2, mode: 'minus', amount: 2 });
     renderPromoTiers();
 }
 function removePromoTier(i) {
@@ -1381,10 +1401,14 @@ function removePromoTier(i) {
     renderPromoTiers();
 }
 function updatePromoTier(i, field, value) {
-    promotionConfig.tiers[i][field] = field === 'qty' ? (parseInt(value) || 1) : (parseFloat(value) || 0);
+    promotionConfig.tiers[i] = normalizePromoTier(promotionConfig.tiers[i]);
+    if (field === 'mode') promotionConfig.tiers[i].mode = (value === 'add') ? 'add' : 'minus';
+    else if (field === 'qty') promotionConfig.tiers[i].qty = Math.max(1, parseInt(value) || 1);
+    else promotionConfig.tiers[i].amount = Math.max(0, parseFloat(value) || 0); /* 空/負數當0 */
 }
 
 async function savePromotion() {
+    promotionConfig.tiers = (promotionConfig.tiers || []).map(t => { const n = normalizePromoTier(t); return { qty: n.qty, mode: n.mode, amount: n.amount, discount: n.mode === 'minus' ? n.amount : 0 }; });
     promotionConfig.enabled = document.getElementById('promo-enabled').checked;
     promotionConfig.startDateTime = document.getElementById('promo-start').value;
     promotionConfig.endDateTime = document.getElementById('promo-end').value;
@@ -1581,7 +1605,7 @@ async function saveSauceButtons(){
  }catch(err){ toast('儲存失敗：'+err.message); }
 }
 
-/* 📝 v6.0.7：備注句子（存 easyConfig.remarkPresets，index 麵食類+簡易共用；儲存時合併，唔洗走其他設定） */
+/* 📝 v6.0.8：備注句子（存 easyConfig.remarkPresets，index 麵食類+簡易共用；儲存時合併，唔洗走其他設定） */
 const REMARK_PRESET_DEFAULT = [ {text:'熟戶多一點麵量',time:false}, {text:'稍後取貨',time:true} ];
 let remarkPresets = null;
 function normRemarkPreset(x){ return {text:String((x&&x.text)||'').trim(), time:!!(x&&x.time)}; }

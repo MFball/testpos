@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - 廚房接單 Ver 1.7.2</title>
+<title>Million FishBall Noodle - 廚房接單 Ver 1.7.3</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025;
@@ -62,7 +62,7 @@
 <div id="app">
     <div id="topbar">
         <div id="topbar-row1">
-            <div id="shop-title">🍳 廚房接單 <span id="kitchen-version-tag" style="font-size:0.65rem; font-weight:900; color:#999;">v1.7.2</span></div>
+            <div id="shop-title">🍳 廚房接單 <span id="kitchen-version-tag" style="font-size:0.65rem; font-weight:900; color:#999;">v1.7.3</span></div>
             <div id="listen-status" class="status-pill status-bad"><span class="dot"></span><span id="listen-status-text">連線中...</span></div>
         </div>
         <div id="topbar-row2">
@@ -408,18 +408,19 @@
         /* ✅ 活動優惠：如果這張單有折扣(order.promoDiscount > 0)，改印三行——
            原價／折扣了多少／應付金額；沒有折扣的單維持原本只印一行 TOTAL，不受影響 */
         if (cfg.showPrice !== false) {
-            const discount = parseFloat(order.promoDiscount) || 0;
-            if (discount > 0 && order.originalPrice) {
+            const discount = Math.max(0, parseFloat(order.promoDiscount) || 0);
+            const surcharge = Math.max(0, parseFloat(order.promoSurcharge) || 0); /* v1.7.3 活動加價 */
+            if ((discount > 0 || surcharge > 0) && order.originalPrice) {
                 blocks.push({ text: (printLang === 'zh' ? '原價: $' : 'Subtotal: $') + order.originalPrice, font: '30px sans-serif', color: '#777', y });
                 y += 30 + 8;
-                blocks.push({ text: (printLang === 'zh' ? '活動優惠: -$' : 'Promo: -$') + discount.toFixed(2), font: 'bold 30px sans-serif', color: '#e53935', y });
-                y += 30 + 12;
+                if (discount > 0) { blocks.push({ text: (printLang === 'zh' ? '活動減價: -$' : 'Promo Discount: -$') + discount.toFixed(2), font: 'bold 30px sans-serif', color: '#e53935', y }); y += 30 + 12; }
+                if (surcharge > 0) { blocks.push({ text: (printLang === 'zh' ? '活動加價: +$' : 'Promo Surcharge: +$') + surcharge.toFixed(2), font: 'bold 30px sans-serif', color: '#e53935', y }); y += 30 + 12; }
             }
             blocks.push({ text: 'TOTAL: $' + (order.totalPrice || '0.00'), font: 'bold 42px sans-serif', color: 'black', y });
             y += 42 + (cfg.gapBeforeTag ?? 20);
         }
 
-        if (order.remark && String(order.remark).trim()) {   /* v1.7.2 備注 A位：堂食/外賣大字上面，寫咩印咩 */
+        if (order.remark && String(order.remark).trim()) {   /* v1.7.3 備注 A位：堂食/外賣大字上面，寫咩印咩 */
             String(order.remark).trim().split('\n').forEach(line => { blocks.push({ text: line, font: `bold ${bodyPx}px sans-serif`, color: 'black', y }); y += bodyPx + 12; });
             y += (cfg.gapBeforeTag ?? 20);
         }

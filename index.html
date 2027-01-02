@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 6.1.1 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 6.1.2 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -512,7 +512,7 @@ function showGate(){
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.1.1</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.1.2</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
    +'<select id="p6shop" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff"><option value="main">main（自己店）</option></select>'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
@@ -624,7 +624,7 @@ function showGate(){
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
         <button class="icon-btn" id="daily-settle-btn" title="每日結算（店主/經理）" onclick="openDailySettlement()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📊每日結算</button>
-        <span id="version-tag">v6.1.1</span>
+        <span id="version-tag">v6.1.2</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -1017,8 +1017,24 @@ function showGate(){
        例如只設定「買滿2份減$2」，買3份會自動變減$3、買4份自動變減$4，以此類推，
        不需要每個數量都手動新增檔位。如果之後新增了更高的檔位（例如買滿5份減$10 這種
        不照$1規律的特別門檻），一樣會先抓到那個門檻當基準，再從那裡繼續每多1份多折$1。 */
+    /* v6.1.2 活動一列揀加價/減價：每檔 {qty, mode:'add'|'minus', amount}，一檔一個調整。
+       舊設定 {qty, discount} 自動當減價，金額同計法不變；未推送過嘅兩列版 {discount, surcharge}
+       就按淨額（加−減）換成一列。金額0/空 = 唔調整（舊檔位填0嘅舊規律保留）。 */
+    function normalizePromoTier(t) {
+        t = t || {};
+        const qty = Math.max(1, parseInt(t.qty) || 1);
+        if (t.mode === 'add' || t.mode === 'minus') {
+            const raw = (t.amount !== undefined && t.amount !== null && t.amount !== '') ? t.amount : t.discount;
+            return { qty, mode: t.mode, amount: Math.max(0, parseFloat(raw) || 0), legacy: false };
+        }
+        if (t.surcharge !== undefined) {
+            const net = (Math.max(0, parseFloat(t.surcharge) || 0)) - (Math.max(0, parseFloat(t.discount) || 0));
+            return { qty, mode: net > 0 ? 'add' : 'minus', amount: Math.abs(net), legacy: false };
+        }
+        return { qty, mode: 'minus', amount: Math.max(0, parseFloat(t.discount) || 0), legacy: true };
+    }
     function computePromoDiscount(cartItems) {
-        const result = { active: false, qty: 0, discount: 0, tier: null };
+        const result = { active: false, qty: 0, discount: 0, surcharge: 0, adjustment: 0, tier: null };
         if (!isPromoActive() || !promotionConfig.tiers || promotionConfig.tiers.length === 0) return result;
         let qty = 0;
         (cartItems || []).forEach(item => {
@@ -1026,14 +1042,17 @@ function showGate(){
         });
         let bestTier = null;
         promotionConfig.tiers.forEach(t => {
-            if (qty >= t.qty && (!bestTier || t.qty > bestTier.qty)) bestTier = t;
+            const nt = normalizePromoTier(t);
+            if (qty >= nt.qty && (!bestTier || nt.qty > bestTier.qty)) bestTier = nt;
         });
         result.active = true;
         result.qty = qty;
         if (bestTier) {
             result.tier = bestTier;
-            const extraQty = qty - bestTier.qty;   // 超過該檔位門檻的份數
-            result.discount = bestTier.discount + extraQty * 1;   // 每多1份再多折$1
+            const extraQty = qty - bestTier.qty;   // 超過該檔位門檻的份數，每多1份再多$1（加減同一規律）
+            const adj = bestTier.amount > 0 ? bestTier.amount + extraQty * 1 : (bestTier.legacy ? extraQty * 1 : 0);
+            if (bestTier.mode === 'add') result.surcharge = adj; else result.discount = adj;
+            result.adjustment = result.surcharge - result.discount;
         }
         return result;
     }
@@ -1043,9 +1062,10 @@ function showGate(){
         let original = 0;
         (cartItems || []).forEach(item => { original += item.price * item.qty + (item.isTakeaway ? 0.30 * item.qty : 0); });
         const promo = computePromoDiscount(cartItems);
-        const discount = Math.min(promo.discount || 0, original);
-        const final = Math.max(0, original - discount);
-        return { original: +original.toFixed(2), discount: +discount.toFixed(2), final: +final.toFixed(2), promo };
+        const discount = Math.min(Math.max(0, promo.discount || 0), original);
+        const surcharge = Math.max(0, promo.surcharge || 0);   /* v6.1.2 活動加價 */
+        const final = Math.max(0, original - discount + surcharge);
+        return { original: +original.toFixed(2), discount: +discount.toFixed(2), surcharge: +surcharge.toFixed(2), final: +final.toFixed(2), promo };
     }
 
     /* ═══════════════ 待確認付款（顧客PayNow下單，需人工核對收款後才放行給廚房）═══════════════ */
@@ -1613,6 +1633,7 @@ function showGate(){
             const totalPrice = String(last.total || '0');
             const originalPrice = String(last.original || last.total || '0');
             const discountAmount = String(last.discount || '0');
+            const surchargeAmount = String(last.surcharge || '0'); /* v6.1.2 活動加價 */
             const _now = new Date();
             const _pad = n => String(n).padStart(2, '0');
             const dateKey = `${_now.getFullYear()}-${_pad(_now.getMonth()+1)}-${_pad(_now.getDate())}`;
@@ -1642,7 +1663,8 @@ function showGate(){
         summary:    finalSummary,       // 👈 修改：加上打包標記
         totalPrice: totalPrice,
         originalPrice: originalPrice,   // ✅ 活動優惠：折扣前的原價，供廚房單／後台顯示「原價→折扣→應付」
-        promoDiscount: discountAmount, // ✅ 活動優惠：實際折掉的金額，0 代表這張單沒有套用活動（欄位名稱要跟顧客點餐頁面/廚房單一致，之前這裡叫discountAmount，廚房單讀的是promoDiscount，兩邊對不起來導致折扣明細印不出來）
+        promoDiscount: discountAmount,
+        promoSurcharge: surchargeAmount, /* v6.1.2 活動加價金額，0=冇加價 */ // ✅ 活動優惠：實際折掉的金額，0 代表這張單沒有套用活動（欄位名稱要跟顧客點餐頁面/廚房單一致，之前這裡叫discountAmount，廚房單讀的是promoDiscount，兩邊對不起來導致折扣明細印不出來）
         dateKey:    dateKey,
         time:       `${_pad(_now.getDate())}/${_pad(_now.getMonth()+1)}/${_now.getFullYear()} ${_pad(_now.getHours())}:${_pad(_now.getMinutes())}:${_pad(_now.getSeconds())}`,
         
@@ -2066,7 +2088,7 @@ function showGate(){
         const { no: currentNo, key: currentKey } = await getNextOrderNo();   // ✅ 改用雲端共用流水號，同時取得 Firebase key
         const orderData = getOrderData();
         const noReceiptTotals = getCartTotals(cart);
-        orderData.history.unshift({ num: currentNo, key: currentKey, total: noReceiptTotals.final.toFixed(2), original: noReceiptTotals.original.toFixed(2), discount: noReceiptTotals.discount.toFixed(2), items: JSON.parse(JSON.stringify(cart)), noPrint: true, remark: orderRemark.trim(), ts: Date.now() });
+        orderData.history.unshift({ num: currentNo, key: currentKey, total: noReceiptTotals.final.toFixed(2), original: noReceiptTotals.original.toFixed(2), discount: noReceiptTotals.discount.toFixed(2), surcharge: (noReceiptTotals.surcharge||0).toFixed(2), items: JSON.parse(JSON.stringify(cart)), noPrint: true, remark: orderRemark.trim(), ts: Date.now() });
         recordSale(cart);
         await saveOrderData(orderData);
 
@@ -2228,7 +2250,7 @@ function showGate(){
             const directTotals2 = getCartTotals(cart);
             orderData.history.unshift({
                 num: orderInfo.no, key: orderInfo.key,
-                total: directTotals2.final.toFixed(2), original: directTotals2.original.toFixed(2), discount: directTotals2.discount.toFixed(2),
+                total: directTotals2.final.toFixed(2), original: directTotals2.original.toFixed(2), discount: directTotals2.discount.toFixed(2), surcharge: (directTotals2.surcharge||0).toFixed(2),
                 items: JSON.parse(JSON.stringify(cart)), noPrint: true, printLang, remark: orderRemark.trim(), ts: Date.now()
             });
             recordSale(cart);
@@ -2363,11 +2385,11 @@ function showGate(){
         });
 
         const directTotals = getCartTotals(cart);
-        if (!receiptHidePrice && directTotals.discount > 0) {
+        if (!receiptHidePrice && (directTotals.discount > 0 || directTotals.surcharge > 0)) {
             cmds.push({ text: (printLang === 'zh' ? '原價: $' : 'Subtotal: $') + directTotals.original.toFixed(2), font: `${promoOrigPx}px sans-serif`, color: '#777', y });
             y += promoOrigPx + 8;
-            cmds.push({ text: (printLang === 'zh' ? '🎉活動折扣: -$' : '🎉Promo Discount: -$') + directTotals.discount.toFixed(2), font: `bold ${promoDiscPx}px sans-serif`, color: '#c62828', y });
-            y += promoDiscPx + 12;
+            if (directTotals.discount > 0) { cmds.push({ text: (printLang === 'zh' ? '🎉活動減價: -$' : '🎉Promo Discount: -$') + directTotals.discount.toFixed(2), font: `bold ${promoDiscPx}px sans-serif`, color: '#c62828', y }); y += promoDiscPx + 12; }
+            if (directTotals.surcharge > 0) { cmds.push({ text: (printLang === 'zh' ? '🎉活動加價: +$' : '🎉Promo Surcharge: +$') + directTotals.surcharge.toFixed(2), font: `bold ${promoDiscPx}px sans-serif`, color: '#c62828', y }); y += promoDiscPx + 12; }
         }
         if (!receiptHidePrice) {
             cmds.push({ text: 'TOTAL: $' + directTotals.final.toFixed(2), font: `bold ${totalPx}px sans-serif`, y });
@@ -2442,7 +2464,7 @@ function showGate(){
                 document.getElementById('status-text').innerText = "📤 送出中...";
                 const orderData = getOrderData();
                 const finalizeTotals = getCartTotals(cart);
-                orderData.history.unshift({ num: currentNo, key: currentKey, total: finalizeTotals.final.toFixed(2), original: finalizeTotals.original.toFixed(2), discount: finalizeTotals.discount.toFixed(2), items: JSON.parse(JSON.stringify(cart)), printLang, remark: orderRemark.trim(), ts: Date.now() });
+                orderData.history.unshift({ num: currentNo, key: currentKey, total: finalizeTotals.final.toFixed(2), original: finalizeTotals.original.toFixed(2), discount: finalizeTotals.discount.toFixed(2), surcharge: (finalizeTotals.surcharge||0).toFixed(2), items: JSON.parse(JSON.stringify(cart)), printLang, remark: orderRemark.trim(), ts: Date.now() });
                 recordSale(cart);
                 await saveOrderData(orderData);
                 alert(successMsg || (userLang==='zh' ? '✅ 訂單已送出！廚房出單機將自動列印。' : '✅ Order submitted! The kitchen printer will print it automatically.'));
@@ -2574,11 +2596,11 @@ function showGate(){
 
         if (showPriceNow) {
             const receiptTotals = getCartTotals(cartData);
-            if (receiptTotals.discount > 0) {
+            if (receiptTotals.discount > 0 || receiptTotals.surcharge > 0) {
                 cmds.push({ type:'text', text:(printLang==='zh'?'原價: $':'Subtotal: $') + receiptTotals.original.toFixed(2), font:'bold 26px sans-serif', x:centerX, y, align:'center' });
                 y += 26 + 10;
-                cmds.push({ type:'text', text:(printLang==='zh'?'🎉活動折扣: -$':'🎉Promo Discount: -$') + receiptTotals.discount.toFixed(2), font:'bold 26px sans-serif', color:'#c62828', x:centerX, y, align:'center' });
-                y += 26 + 14;
+                if (receiptTotals.discount > 0) { cmds.push({ type:'text', text:(printLang==='zh'?'🎉活動減價: -$':'🎉Promo Discount: -$') + receiptTotals.discount.toFixed(2), font:'bold 26px sans-serif', color:'#c62828', x:centerX, y, align:'center' }); y += 26 + 14; }
+                if (receiptTotals.surcharge > 0) { cmds.push({ type:'text', text:(printLang==='zh'?'🎉活動加價: +$':'🎉Promo Surcharge: +$') + receiptTotals.surcharge.toFixed(2), font:'bold 26px sans-serif', color:'#c62828', x:centerX, y, align:'center' }); y += 26 + 14; }
             }
             cmds.push({ type:'text', text:'TOTAL: $' + receiptTotals.final.toFixed(2), font:'bold 42px sans-serif', x:centerX, y: y + 32, align:'center' });
             y += 32 + 55;
@@ -2846,12 +2868,12 @@ function showGate(){
                 const printer = await getDirectPrinter();
                 drawDirectReceiptCanvas(orderInfo.no, savedLang, orderInfo.key);
                 await writeDirectReceipt(printer);
-                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: quickTotals.final.toFixed(2), original: quickTotals.original.toFixed(2), discount: quickTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], noPrint: true, printLang: savedLang, ts: Date.now() });
+                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: quickTotals.final.toFixed(2), original: quickTotals.original.toFixed(2), discount: quickTotals.discount.toFixed(2), surcharge: (quickTotals.surcharge||0).toFixed(2), items: [JSON.parse(JSON.stringify(item))], noPrint: true, printLang: savedLang, ts: Date.now() });
                 recordSale([item]);
                 await saveOrderData(orderData);
                 alert(userLang==='zh' ? '✅ 已本機列印！' : '✅ Printed locally!');
             } else {
-                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: quickTotals.final.toFixed(2), original: quickTotals.original.toFixed(2), discount: quickTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], printLang: savedLang, ts: Date.now() });
+                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: quickTotals.final.toFixed(2), original: quickTotals.original.toFixed(2), discount: quickTotals.discount.toFixed(2), surcharge: (quickTotals.surcharge||0).toFixed(2), items: [JSON.parse(JSON.stringify(item))], printLang: savedLang, ts: Date.now() });
                 recordSale([item]);
                 await saveOrderData(orderData);
                 alert(userLang==='zh' ? '✅ 已下單！廚房出單機將自動列印。' : '✅ Order placed! The kitchen printer will print it automatically.');
@@ -2875,11 +2897,11 @@ function showGate(){
             : (userLang==='zh' ? '未選項目（撳左邊餐點加入）' : 'Nothing selected yet');
         const promoTag = document.getElementById('cart-promo-tag');
         if (promoTag) {
-            if (totals.discount > 0) {
+            if (totals.discount > 0 || totals.surcharge > 0) {
                 promoTag.style.display = 'block';
                 promoTag.innerText = userLang === 'zh'
-                    ? `🎉活動價 原$${totals.original.toFixed(2)} 折$${totals.discount.toFixed(2)}`
-                    : `🎉Promo was $${totals.original.toFixed(2)} -$${totals.discount.toFixed(2)}`;
+                    ? `🎉活動價 原$${totals.original.toFixed(2)}${totals.discount>0?` 減$${totals.discount.toFixed(2)}`:''}${totals.surcharge>0?` 加$${totals.surcharge.toFixed(2)}`:''}`
+                    : `🎉Promo was $${totals.original.toFixed(2)}${totals.discount>0?` -$${totals.discount.toFixed(2)}`:''}${totals.surcharge>0?` +$${totals.surcharge.toFixed(2)}`:''}`;
             } else {
                 promoTag.style.display = 'none';
             }
@@ -3451,12 +3473,12 @@ function showGate(){
                 const printer = await getDirectPrinter();
                 drawDirectReceiptCanvas(orderInfo.no, savedLang, orderInfo.key);
                 await writeDirectReceipt(printer);
-                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: comboTotals.final.toFixed(2), original: comboTotals.original.toFixed(2), discount: comboTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], noPrint: true, printLang: savedLang, ts: Date.now() });
+                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: comboTotals.final.toFixed(2), original: comboTotals.original.toFixed(2), discount: comboTotals.discount.toFixed(2), surcharge: (comboTotals.surcharge||0).toFixed(2), items: [JSON.parse(JSON.stringify(item))], noPrint: true, printLang: savedLang, ts: Date.now() });
                 recordSale([item]);
                 await saveOrderData(orderData);
                 alert(userLang==='zh' ? '✅ 已本機列印！' : '✅ Printed locally!');
             } else {
-                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: comboTotals.final.toFixed(2), original: comboTotals.original.toFixed(2), discount: comboTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], printLang: savedLang, ts: Date.now() });
+                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: comboTotals.final.toFixed(2), original: comboTotals.original.toFixed(2), discount: comboTotals.discount.toFixed(2), surcharge: (comboTotals.surcharge||0).toFixed(2), items: [JSON.parse(JSON.stringify(item))], printLang: savedLang, ts: Date.now() });
                 recordSale([item]);
                 await saveOrderData(orderData);
                 alert(userLang==='zh' ? '✅ 已下單！廚房出單機將自動列印。' : '✅ Order placed! The kitchen printer will print it automatically.');
@@ -3797,7 +3819,7 @@ function showGate(){
                 if (it.noExtraKeys && it.noExtraKeys.length) opts.push('🚫 ' + (zh ? '不要：' : 'No: ') + it.noExtraKeys.map(k => getItemName(k)).join(zh ? '、' : ', '));
                 const _ir5 = itemRemarkText(it, userLang); if (_ir5) opts.push('📝 ' + _ir5);
                 return `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name">${getItemName(it.mainKey)}（${getItemName(it.sizeKey)}）${it.isTakeaway ? ' 🥡' : ' 🍽'}</div><div class="easy-sum-opt">${opts.join(' · ')}</div></div><div class="easy-sum-price">×${it.qty}<small>$${easyItemLine(it).toFixed(2)}</small></div></div>`;
-            }).join('') + (totals.discount > 0 ? `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name" style="color:#e65100;">🎉 ${zh ? '活動優惠' : 'Promotion'}</div></div><div class="easy-sum-price" style="color:#e65100;">-$${totals.discount.toFixed(2)}</div></div>` : '');
+            }).join('') + ((totals.discount > 0 ? `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name" style="color:#e65100;">🎉 ${zh ? '活動減價' : 'Promo Discount'}</div></div><div class="easy-sum-price" style="color:#e65100;">-$${totals.discount.toFixed(2)}</div></div>` : '') + (totals.surcharge > 0 ? `<div class="easy-sum-row"><div class="easy-sum-main"><div class="easy-sum-name" style="color:#e65100;">🎉 ${zh ? '活動加價' : 'Promo Surcharge'}</div></div><div class="easy-sum-price" style="color:#e65100;">+$${totals.surcharge.toFixed(2)}</div></div>` : ''));
         document.getElementById('easy-sum-total').innerHTML = `<span>${zh ? '總金額' : 'Total'}</span><span>$${(items.length ? totals.final : 0).toFixed(2)}</span>`;
         document.getElementById('easy-sum-modal').style.display = 'flex';
     }
@@ -4118,7 +4140,7 @@ function showGate(){
             const lang = printLangSetting;
             const orderData = getOrderData();
             const histItems = JSON.parse(JSON.stringify(items));
-            const entry = { num: orderInfo.no, key: orderInfo.key, total: totals.final.toFixed(2), original: totals.original.toFixed(2), discount: totals.discount.toFixed(2), items: histItems, printLang: lang, hidePrice: !withPrice, remark: orderRemark.trim(), ts: Date.now() };
+            const entry = { num: orderInfo.no, key: orderInfo.key, total: totals.final.toFixed(2), original: totals.original.toFixed(2), discount: totals.discount.toFixed(2), surcharge: (totals.surcharge||0).toFixed(2), items: histItems, printLang: lang, hidePrice: !withPrice, remark: orderRemark.trim(), ts: Date.now() };
             if (savedMethod === 'direct') {
                 const printer = await getDirectPrinter();
                 drawDirectReceiptCanvas(orderInfo.no, lang, orderInfo.key);
@@ -4164,7 +4186,7 @@ function showGate(){
             const savedMethod = localStorage.getItem(PRINT_METHOD_KEY);
             const lang = printLangSetting;
             const orderData = getOrderData();
-            const entry = { num: orderInfo.no, key: orderInfo.key, total: totals.final.toFixed(2), original: totals.original.toFixed(2), discount: totals.discount.toFixed(2), items, printLang: lang, hidePrice: !withPrice, remark: orderRemark.trim(), ts: Date.now() };
+            const entry = { num: orderInfo.no, key: orderInfo.key, total: totals.final.toFixed(2), original: totals.original.toFixed(2), discount: totals.discount.toFixed(2), surcharge: (totals.surcharge||0).toFixed(2), items, printLang: lang, hidePrice: !withPrice, remark: orderRemark.trim(), ts: Date.now() };
             if (savedMethod === 'direct') {
                 const printer = await getDirectPrinter();
                 drawDirectReceiptCanvas(orderInfo.no, lang, orderInfo.key);
