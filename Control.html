@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Million 麵店 · 主理員後台 v6.0.4</title>
+<title>Million 麵店 · 主理員後台 v6.0.6</title>
 <style>
     :root {
         --primary: #1a73e8; --success: #34a853; --danger: #d93025; --add: #673ab7;
@@ -127,10 +127,10 @@
     }
 </style>
 <script>
-/* v6.0.4 店舖登入+資料隔離+操作記錄 */
+/* v6.0.6 店舖登入+資料隔離+操作記錄 */
 (function(){
 var DB="https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app";
-var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||'null')}catch(e){}
+var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||sessionStorage.getItem('pos6_session')||'null')}catch(e){}
 window.POS6={session:S,db:DB};
 function shopPath(p){return (!S||!S.shop||S.shop==='main')?('easyConfig/posMain/'+p):'easyConfig/posShops/'+encodeURIComponent(S.shop)+'/'+p}
 var _fetch=window.fetch.bind(window);
@@ -153,11 +153,37 @@ window.POS6.hash=hash; window.POS6.shopPath=shopPath; window.POS6.rawFetch=_fetc
 function logEvent(action){if(!S)return;_fetch(DB+'/'+shopPath('auditLog')+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time:new Date().toISOString(),shop:S.shop,user:S.user,role:S.role,action:action,page:location.pathname.split('/').pop()})}).catch(function(){})}
 window.POS6.log=logEvent;
 
+function saveSession(){if(!S)return;try{if(S.remember){localStorage.setItem('pos6_session',JSON.stringify(S));sessionStorage.removeItem('pos6_session')}else{sessionStorage.setItem('pos6_session',JSON.stringify(S));localStorage.removeItem('pos6_session')}}catch(e){}}
+window.POS6.saveSession=saveSession;
+function clearSession(){try{localStorage.removeItem('pos6_session');sessionStorage.removeItem('pos6_session')}catch(e){}}
+function roleLabel(r){return {owner:'店主',admin:'經理',staff:'員工',parttime:'兼職'}[r]||r||'員工'}
+window.POS6.roleLabel=roleLabel;
+function isControlPage(){return /Control/i.test(location.pathname)}
+async function ensurePartTimeUser(acc,shop){
+  var users=(acc&&acc[shop]&&acc[shop].users)||null;
+  if(!users||users['兼職'])return users?users['兼職']:null;
+  var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  var rec={hash:await hash('123456',salt),salt:salt,role:'parttime',created:new Date().toISOString(),by:'v6.0.6'};
+  var wr=await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent('兼職')+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)});
+  if(!wr.ok)throw new Error('parttime create '+wr.status);
+  users['兼職']=rec;return rec;
+}
+window.POS6.ensurePartTimeUser=ensurePartTimeUser;
+function showNoPermission(){
+  var d=document.createElement('div');d.id='pos6noperm';
+  d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
+  d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
+   +'<h2 style="margin:0 0 8px">🔒 後台只限店主／經理</h2><p style="color:#666">兼職／員工帳號只可以喺主程式落單列印，唔可以入後台。</p>'
+   +'<button id="p6logout2" style="width:100%;padding:13px;border:none;border-radius:12px;background:#1a73e8;color:#fff;font-size:17px;font-weight:900">登出</button></div>';
+  document.body.appendChild(d);
+  document.getElementById('p6logout2').onclick=doLogout;
+}
+
 function presenceUrl(user){return DB+'/'+shopPath('presence/'+encodeURIComponent(user||S.user))+'.json'}
 function setPresence(on){if(!S)return Promise.resolve();return _fetch(presenceUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({online:!!on,lastSeen:Date.now(),time:new Date().toISOString(),page:location.pathname.split('/').pop()}),keepalive:true}).catch(function(){})}
 var _hb=null;
 function startPresence(){setPresence(true);if(_hb)clearInterval(_hb);_hb=setInterval(function(){setPresence(true)},30000);window.addEventListener('beforeunload',function(){setPresence(false)})}
-function doLogout(){logEvent('登出');setPresence(false);localStorage.removeItem('pos6_session');try{sessionStorage.removeItem('admin_authed')}catch(e){}S=null;window.POS6.session=null;setTimeout(function(){location.reload()},350)}
+function doLogout(){logEvent('登出');setPresence(false);clearSession();try{sessionStorage.removeItem('admin_authed')}catch(e){}S=null;window.POS6.session=null;setTimeout(function(){location.reload()},350)}
 async function cleanupOldLogs(){if(!S)return 0;try{var r=await _fetch(DB+'/'+shopPath('auditLog')+'.json?t='+Date.now());var data=await r.json();if(!data||typeof data!=='object')return 0;var cutoff=Date.now()-14*24*3600*1000;var keys=Object.keys(data).filter(function(k){var t=Date.parse((data[k]&&data[k].time)||'');return t&&t<cutoff});await Promise.all(keys.map(function(k){return _fetch(DB+'/'+shopPath('auditLog/'+encodeURIComponent(k))+'.json',{method:'DELETE'}).catch(function(){})}));return keys.length}catch(e){return 0}}
 window.POS6.logout=doLogout;window.POS6.setPresence=setPresence;window.POS6.cleanupOldLogs=cleanupOldLogs;window.POS6.getAccounts=function(){return getAccounts()};
 window.POS6.isOnline=function(p){return !!(p&&p.online&&Date.now()-(p.lastSeen||0)<90000)};
@@ -165,10 +191,10 @@ document.addEventListener('DOMContentLoaded',function(){
   if(S){
     getAccounts().then(function(acc){
       var u=acc&&acc[S.shop]&&acc[S.shop].users&&acc[S.shop].users[S.user];
-      if(!u){localStorage.removeItem('pos6_session');S=null;window.POS6.session=null;showGate();return}
-      S.role=u.role||S.role;localStorage.setItem('pos6_session',JSON.stringify(S));
+      if(!u){clearSession();S=null;window.POS6.session=null;showGate();return}
+      S.role=u.role||S.role;saveSession();if(isControlPage()&&S.role!=='owner'&&S.role!=='admin'){showNoPermission();return}
       logEvent('開啟頁面');startPresence();cleanupOldLogs();addBar();dismissPin();
-    }).catch(function(){logEvent('開啟頁面');startPresence();cleanupOldLogs();addBar();dismissPin()});
+    }).catch(function(){if(isControlPage()&&S.role!=='owner'&&S.role!=='admin'){showNoPermission();return}logEvent('開啟頁面');startPresence();cleanupOldLogs();addBar();dismissPin()});
     return;
   }
   showGate();
@@ -177,7 +203,7 @@ function dismissPin(){var g=document.getElementById('pinGate');if(g)g.style.disp
 function addBar(){
   var bar=document.createElement('div');
   bar.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99998;background:#222;color:#fff;border-radius:20px;padding:6px 12px;font-size:13px;opacity:.92';
-  bar.innerHTML='🏪 '+S.shop+' · '+S.user+' ('+S.role+') ';
+  bar.innerHTML='🏪 '+S.shop+' · '+S.user+' ('+roleLabel(S.role)+') ';
   var b=document.createElement('button');b.textContent='登出';b.style.cssText='border:none;border-radius:12px;padding:3px 10px;font-weight:bold';
   b.onclick=doLogout;
   bar.appendChild(b);
@@ -193,28 +219,39 @@ async function getAccounts(){
 }
 function hasAnyUser(acc){return !!(acc&&Object.keys(acc).some(function(k){var sh=acc[k];return k!=='__etag'&&sh&&sh.users&&Object.keys(sh.users).length}))}
 function showGate(){
+  var remembered=null;try{remembered=JSON.parse(localStorage.getItem('pos6_remember')||'null')}catch(e){}
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.4</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
-   +'<input id="p6shop" placeholder="店舖ID（自己店填 main）" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.6</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<select id="p6shop" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff"><option value="main">main（自己店）</option></select>'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
+   +'<label style="display:flex;align-items:center;gap:8px;text-align:left;margin:8px 2px;font-size:15px;color:#333;cursor:pointer"><input id="p6remember" type="checkbox" style="width:20px;height:20px;flex-shrink:0">記住我（√＝記住店舖同用戶名，唔記密碼）</label>'
    +'<div id="p6err" style="color:#d93025;font-weight:bold;min-height:20px"></div>'
    +'<button id="p6btn" style="width:100%;padding:13px;border:none;border-radius:12px;background:#1a73e8;color:#fff;font-size:17px;font-weight:900">登入</button></div>';
   document.body.appendChild(d);
+  if(remembered&&remembered.user){document.getElementById('p6user').value=remembered.user;document.getElementById('p6remember').checked=true}
   var setup=false;
   getAccounts().then(function(acc){
-    var hasUser=hasAnyUser(acc);if(!hasUser){setup=true;document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖ID建議 main，資料沿用現有店）';document.getElementById('p6shop').value='main';document.getElementById('p6btn').textContent='建立管理員並登入'}
-    else document.getElementById('p6msg').textContent='請輸入店舖ID、用戶名、密碼';
+    var shops=Object.keys(acc).filter(function(k){return k!=='__etag'&&acc[k]&&acc[k].users&&Object.keys(acc[k].users).length});
+    var hasUser=shops.length>0;
+    if(!hasUser){setup=true;shops=['main']}
+    var sel=document.getElementById('p6shop');
+    sel.innerHTML=shops.map(function(k){return '<option value="'+k.replace(/"/g,'&quot;')+'">'+(k==='main'?'main（自己店）':k)+'</option>'}).join('');
+    if(remembered&&shops.indexOf(remembered.shop)>=0)sel.value=remembered.shop;
+    else if(shops.indexOf('main')>=0)sel.value='main';
+    if(setup){document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖 main，資料沿用現有店）';document.getElementById('p6btn').textContent='建立管理員並登入'}
+    else document.getElementById('p6msg').textContent='請選擇店舖，輸入用戶名、密碼';
     document.getElementById('p6btn').onclick=async function(){
-      var shop=document.getElementById('p6shop').value.trim()||'main',user=document.getElementById('p6user').value.trim(),pw=document.getElementById('p6pw').value;
+      var shop=document.getElementById('p6shop').value||'main',user=document.getElementById('p6user').value.trim(),pw=document.getElementById('p6pw').value;
+      var remember=document.getElementById('p6remember').checked;
       var err=document.getElementById('p6err');
       if(!user||pw.length<4){err.textContent='用戶名必填，密碼最少4位';return}
       try{
         if(setup){
           var accNow=await getAccounts();
-          if(hasAnyUser(accNow)){setup=false;document.getElementById('p6msg').textContent='請輸入店舖ID、用戶名、密碼';document.getElementById('p6btn').textContent='登入';err.textContent='管理員已建立，請用原有帳號登入';return}
+          if(hasAnyUser(accNow)){setup=false;document.getElementById('p6msg').textContent='請選擇店舖，輸入用戶名、密碼';document.getElementById('p6btn').textContent='登入';err.textContent='管理員已建立，請重新整理後用原有帳號登入';return}
           var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
           var rec={hash:await hash(pw,salt),salt:salt,role:'owner',created:new Date().toISOString()};
           var body={};Object.keys(accNow).forEach(function(k){if(k!=='__etag')body[k]=accNow[k]});
@@ -225,13 +262,17 @@ function showGate(){
           var wr=await _fetch(DB+'/easyConfig/posAccounts.json',{method:'PUT',headers:hdrs,body:JSON.stringify(body)});
           if(wr.status===412){setup=false;err.textContent='管理員已建立，請重新整理後用原有帳號登入';return}
           if(!wr.ok)throw new Error('setup write '+wr.status);
-          S={shop:shop,user:user,role:'owner'};
+          S={shop:shop,user:user,role:'owner',remember:remember};
         }else{
           var acc2=await getAccounts();var users=(acc2&&acc2[shop]&&acc2[shop].users)||{};var realUser=Object.keys(users).find(function(k){return k.toLowerCase()===user.toLowerCase()});var u=realUser?users[realUser]:null;if(realUser)user=realUser;
-          if(!u||await hash(pw,u.salt)!==u.hash){err.textContent='店舖ID/用戶名/密碼錯誤';return}
-          S={shop:shop,user:user,role:u.role||'staff'};
+          if(!u&&user==='兼職'&&pw==='123456'){u=await ensurePartTimeUser(acc2,shop);if(u)realUser='兼職'}
+          if(!u||await hash(pw,u.salt)!==u.hash){err.textContent='店舖／用戶名／密碼錯誤';return}
+          var role=u.role||'staff';
+          if(isControlPage()&&role!=='owner'&&role!=='admin'){err.textContent='兼職／員工唔可以入後台，請用主程式落單';return}
+          S={shop:shop,user:user,role:role,remember:remember};
         }
-        localStorage.setItem('pos6_session',JSON.stringify(S));window.POS6.session=S;
+        try{if(remember)localStorage.setItem('pos6_remember',JSON.stringify({shop:shop,user:user}));else localStorage.removeItem('pos6_remember')}catch(e){}
+        saveSession();window.POS6.session=S;
         logEvent(setup?'首次建立管理員並登入':'登入');setPresence(true);cleanupOldLogs();
         setTimeout(function(){location.reload()},350);
       }catch(e){err.textContent='連線失敗，請檢查網絡再試'}
@@ -248,9 +289,10 @@ async function renderLoginSettings(){
   await cleanupOldLogs();
   var acc=await getAccounts();
   _lsUsers=(acc&&acc[S.shop]&&acc[S.shop].users)||{};
+  if(!_lsUsers['兼職']&&(S.role==='owner'||S.role==='admin')){try{await ensurePartTimeUser(acc,S.shop);_lsUsers=(acc[S.shop]&&acc[S.shop].users)||_lsUsers;var _m=document.getElementById('lsMsg');if(_m)_m.textContent='已新增兼職帳號（密碼 123456，可喺度改）'}catch(e){}}
   var pres={};
   try{var pr=await _fetch(DB+'/'+shopPath('presence')+'.json?t='+Date.now());pres=(await pr.json())||{}}catch(e){}
-  var roleName={owner:'店主',admin:'經理',staff:'員工'};
+  var roleName={owner:'店主',admin:'經理',staff:'員工',parttime:'兼職'};
   var names=Object.keys(_lsUsers).sort();
   list.innerHTML=names.length?names.map(function(n){
     var on=window.POS6.isOnline(pres[n]);
@@ -298,7 +340,7 @@ async function saveLsUser(){
     await _fetch(presenceUrl(_lsSel),{method:'DELETE'}).catch(function(){});
   }
   logEvent((_lsSel?'修改員工 ':'新增員工 ')+name+' ('+role+')');
-  if(_lsSel===S.user){S.user=name;S.role=role;localStorage.setItem('pos6_session',JSON.stringify(S));window.POS6.session=S;setPresence(true)}
+  if(_lsSel===S.user){S.user=name;S.role=role;saveSession();window.POS6.session=S;setPresence(true)}
   msg.textContent='✅ 已儲存 '+name;
   _lsSel=name;
   renderLoginSettings();
@@ -321,7 +363,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
 <!-- ══════════════════ PIN 登入畫面 ══════════════════ -->
 <div id="pinGate">
     <div style="font-size:2.5rem;">🍜</div>
-    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.4</small></h2>
+    <h2>Million 麵店 · 主理員後台 <small style="font-size: 0.8rem; color: #888;">v6.0.6</small></h2>
     <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="輸入密碼">
     <div id="pinError"></div>
     <button id="pinBtn" onclick="checkPin()">進入</button>
@@ -330,7 +372,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
 <!-- ══════════════════ 主畫面 ══════════════════ -->
 <div id="app">
     <div class="topbar">
-        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.4</span></h1>
+        <h1>🍜 Million Fishball · 主理員後台 <span style="font-size: 0.8rem; background: #e8f0fe; color: var(--primary); padding: 2px 8px; border-radius: 8px;">v6.0.6</span></h1>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-success" onclick="seedDefaults()">📥 補齊預設資料</button>
             <button class="btn btn-plain" onclick="reloadMenu()">↻ 重新整理</button>
@@ -385,6 +427,7 @@ window.selectLsUser=selectLsUser;window.newLsUser=newLsUser;window.saveLsUser=sa
                         <input id="lsPw" type="password" placeholder="密碼（留空＝不改）" style="padding:10px;border:2px solid #ddd;border-radius:10px;font-size:15px;">
                         <select id="lsRole" style="padding:10px;border:2px solid #ddd;border-radius:10px;font-size:15px;">
                             <option value="staff">員工</option>
+                            <option value="parttime">兼職（基本：只落單列印）</option>
                             <option value="admin">經理</option>
                             <option value="owner">店主</option>
                         </select>

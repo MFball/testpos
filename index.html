@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Million FishBall Noodle - Ver 6.0.5 (堂食/外賣)</title>
+<title>Million FishBall Noodle - Ver 6.0.6 (堂食/外賣)</title>
 <style>
     :root {
         --primary: #1a73e8;
@@ -409,10 +409,10 @@
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-/* v6.0.5 店舖登入+資料隔離+操作記錄 */
+/* v6.0.6 店舖登入+資料隔離+操作記錄 */
 (function(){
 var DB="https://million-fishballnoodle-backend-default-rtdb.asia-southeast1.firebasedatabase.app";
-var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||'null')}catch(e){}
+var S=null; try{S=JSON.parse(localStorage.getItem('pos6_session')||sessionStorage.getItem('pos6_session')||'null')}catch(e){}
 window.POS6={session:S,db:DB};
 function shopPath(p){return (!S||!S.shop||S.shop==='main')?('easyConfig/posMain/'+p):'easyConfig/posShops/'+encodeURIComponent(S.shop)+'/'+p}
 var _fetch=window.fetch.bind(window);
@@ -435,11 +435,37 @@ window.POS6.hash=hash; window.POS6.shopPath=shopPath; window.POS6.rawFetch=_fetc
 function logEvent(action){if(!S)return;_fetch(DB+'/'+shopPath('auditLog')+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time:new Date().toISOString(),shop:S.shop,user:S.user,role:S.role,action:action,page:location.pathname.split('/').pop()})}).catch(function(){})}
 window.POS6.log=logEvent;
 
+function saveSession(){if(!S)return;try{if(S.remember){localStorage.setItem('pos6_session',JSON.stringify(S));sessionStorage.removeItem('pos6_session')}else{sessionStorage.setItem('pos6_session',JSON.stringify(S));localStorage.removeItem('pos6_session')}}catch(e){}}
+window.POS6.saveSession=saveSession;
+function clearSession(){try{localStorage.removeItem('pos6_session');sessionStorage.removeItem('pos6_session')}catch(e){}}
+function roleLabel(r){return {owner:'店主',admin:'經理',staff:'員工',parttime:'兼職'}[r]||r||'員工'}
+window.POS6.roleLabel=roleLabel;
+function isControlPage(){return /Control/i.test(location.pathname)}
+async function ensurePartTimeUser(acc,shop){
+  var users=(acc&&acc[shop]&&acc[shop].users)||null;
+  if(!users||users['兼職'])return users?users['兼職']:null;
+  var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  var rec={hash:await hash('123456',salt),salt:salt,role:'parttime',created:new Date().toISOString(),by:'v6.0.6'};
+  var wr=await _fetch(DB+'/easyConfig/posAccounts/'+encodeURIComponent(shop)+'/users/'+encodeURIComponent('兼職')+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)});
+  if(!wr.ok)throw new Error('parttime create '+wr.status);
+  users['兼職']=rec;return rec;
+}
+window.POS6.ensurePartTimeUser=ensurePartTimeUser;
+function showNoPermission(){
+  var d=document.createElement('div');d.id='pos6noperm';
+  d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
+  d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
+   +'<h2 style="margin:0 0 8px">🔒 後台只限店主／經理</h2><p style="color:#666">兼職／員工帳號只可以喺主程式落單列印，唔可以入後台。</p>'
+   +'<button id="p6logout2" style="width:100%;padding:13px;border:none;border-radius:12px;background:#1a73e8;color:#fff;font-size:17px;font-weight:900">登出</button></div>';
+  document.body.appendChild(d);
+  document.getElementById('p6logout2').onclick=doLogout;
+}
+
 function presenceUrl(user){return DB+'/'+shopPath('presence/'+encodeURIComponent(user||S.user))+'.json'}
 function setPresence(on){if(!S)return Promise.resolve();return _fetch(presenceUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({online:!!on,lastSeen:Date.now(),time:new Date().toISOString(),page:location.pathname.split('/').pop()}),keepalive:true}).catch(function(){})}
 var _hb=null;
 function startPresence(){setPresence(true);if(_hb)clearInterval(_hb);_hb=setInterval(function(){setPresence(true)},30000);window.addEventListener('beforeunload',function(){setPresence(false)})}
-function doLogout(){logEvent('登出');setPresence(false);localStorage.removeItem('pos6_session');try{sessionStorage.removeItem('admin_authed')}catch(e){}S=null;window.POS6.session=null;setTimeout(function(){location.reload()},350)}
+function doLogout(){logEvent('登出');setPresence(false);clearSession();try{sessionStorage.removeItem('admin_authed')}catch(e){}S=null;window.POS6.session=null;setTimeout(function(){location.reload()},350)}
 async function cleanupOldLogs(){if(!S)return 0;try{var r=await _fetch(DB+'/'+shopPath('auditLog')+'.json?t='+Date.now());var data=await r.json();if(!data||typeof data!=='object')return 0;var cutoff=Date.now()-14*24*3600*1000;var keys=Object.keys(data).filter(function(k){var t=Date.parse((data[k]&&data[k].time)||'');return t&&t<cutoff});await Promise.all(keys.map(function(k){return _fetch(DB+'/'+shopPath('auditLog/'+encodeURIComponent(k))+'.json',{method:'DELETE'}).catch(function(){})}));return keys.length}catch(e){return 0}}
 window.POS6.logout=doLogout;window.POS6.setPresence=setPresence;window.POS6.cleanupOldLogs=cleanupOldLogs;window.POS6.getAccounts=function(){return getAccounts()};
 window.POS6.isOnline=function(p){return !!(p&&p.online&&Date.now()-(p.lastSeen||0)<90000)};
@@ -447,10 +473,10 @@ document.addEventListener('DOMContentLoaded',function(){
   if(S){
     getAccounts().then(function(acc){
       var u=acc&&acc[S.shop]&&acc[S.shop].users&&acc[S.shop].users[S.user];
-      if(!u){localStorage.removeItem('pos6_session');S=null;window.POS6.session=null;showGate();return}
-      S.role=u.role||S.role;localStorage.setItem('pos6_session',JSON.stringify(S));
+      if(!u){clearSession();S=null;window.POS6.session=null;showGate();return}
+      S.role=u.role||S.role;saveSession();if(isControlPage()&&S.role!=='owner'&&S.role!=='admin'){showNoPermission();return}
       logEvent('開啟頁面');startPresence();cleanupOldLogs();addBar();dismissPin();
-    }).catch(function(){logEvent('開啟頁面');startPresence();cleanupOldLogs();addBar();dismissPin()});
+    }).catch(function(){if(isControlPage()&&S.role!=='owner'&&S.role!=='admin'){showNoPermission();return}logEvent('開啟頁面');startPresence();cleanupOldLogs();addBar();dismissPin()});
     return;
   }
   showGate();
@@ -460,7 +486,7 @@ function addBar(){
   if(document.getElementById('pos6-userbar'))return;
   var bar=document.createElement('span');bar.id='pos6-userbar';
   bar.style.cssText='display:inline-flex;align-items:center;gap:5px;background:#222;color:#fff;border-radius:14px;padding:2px 3px 2px 8px;font-size:11px;line-height:1.2;white-space:nowrap;flex-shrink:0';
-  var t=document.createElement('span');t.textContent=S.shop+'·'+S.user+'('+S.role+')';bar.appendChild(t);
+  var t=document.createElement('span');t.textContent=S.shop+'·'+S.user+'('+roleLabel(S.role)+')';bar.appendChild(t);
   var b=document.createElement('button');b.textContent='登出';b.style.cssText='border:none;border-radius:11px;padding:2px 8px;font-size:11px;font-weight:bold;background:#fff;color:#222';
   b.onclick=doLogout;
   bar.appendChild(b);
@@ -478,28 +504,39 @@ async function getAccounts(){
 }
 function hasAnyUser(acc){return !!(acc&&Object.keys(acc).some(function(k){var sh=acc[k];return k!=='__etag'&&sh&&sh.users&&Object.keys(sh.users).length}))}
 function showGate(){
+  var remembered=null;try{remembered=JSON.parse(localStorage.getItem('pos6_remember')||'null')}catch(e){}
   var d=document.createElement('div');d.id='pos6gate';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:#f0f2f5;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
   d.innerHTML='<div style="background:#fff;padding:28px;border-radius:18px;width:min(92vw,380px);box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center">'
-   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.5</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
-   +'<input id="p6shop" placeholder="店舖ID（自己店填 main）" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
+   +'<h2 style="margin:0 0 4px">🍜 店舖登入 v6.0.6</h2><p id="p6msg" style="color:#666;margin:6px 0 14px">載入中…</p>'
+   +'<select id="p6shop" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff"><option value="main">main（自己店）</option></select>'
    +'<input id="p6user" placeholder="用戶名" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
    +'<input id="p6pw" type="password" placeholder="密碼" style="width:100%;padding:12px;margin:5px 0;border:2px solid #ddd;border-radius:10px;font-size:16px;box-sizing:border-box">'
+   +'<label style="display:flex;align-items:center;gap:8px;text-align:left;margin:8px 2px;font-size:15px;color:#333;cursor:pointer"><input id="p6remember" type="checkbox" style="width:20px;height:20px;flex-shrink:0">記住我（√＝記住店舖同用戶名，唔記密碼）</label>'
    +'<div id="p6err" style="color:#d93025;font-weight:bold;min-height:20px"></div>'
    +'<button id="p6btn" style="width:100%;padding:13px;border:none;border-radius:12px;background:#1a73e8;color:#fff;font-size:17px;font-weight:900">登入</button></div>';
   document.body.appendChild(d);
+  if(remembered&&remembered.user){document.getElementById('p6user').value=remembered.user;document.getElementById('p6remember').checked=true}
   var setup=false;
   getAccounts().then(function(acc){
-    var hasUser=hasAnyUser(acc);if(!hasUser){setup=true;document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖ID建議 main，資料沿用現有店）';document.getElementById('p6shop').value='main';document.getElementById('p6btn').textContent='建立管理員並登入'}
-    else document.getElementById('p6msg').textContent='請輸入店舖ID、用戶名、密碼';
+    var shops=Object.keys(acc).filter(function(k){return k!=='__etag'&&acc[k]&&acc[k].users&&Object.keys(acc[k].users).length});
+    var hasUser=shops.length>0;
+    if(!hasUser){setup=true;shops=['main']}
+    var sel=document.getElementById('p6shop');
+    sel.innerHTML=shops.map(function(k){return '<option value="'+k.replace(/"/g,'&quot;')+'">'+(k==='main'?'main（自己店）':k)+'</option>'}).join('');
+    if(remembered&&shops.indexOf(remembered.shop)>=0)sel.value=remembered.shop;
+    else if(shops.indexOf('main')>=0)sel.value='main';
+    if(setup){document.getElementById('p6msg').textContent='首次設定：建立管理員帳號（店舖 main，資料沿用現有店）';document.getElementById('p6btn').textContent='建立管理員並登入'}
+    else document.getElementById('p6msg').textContent='請選擇店舖，輸入用戶名、密碼';
     document.getElementById('p6btn').onclick=async function(){
-      var shop=document.getElementById('p6shop').value.trim()||'main',user=document.getElementById('p6user').value.trim(),pw=document.getElementById('p6pw').value;
+      var shop=document.getElementById('p6shop').value||'main',user=document.getElementById('p6user').value.trim(),pw=document.getElementById('p6pw').value;
+      var remember=document.getElementById('p6remember').checked;
       var err=document.getElementById('p6err');
       if(!user||pw.length<4){err.textContent='用戶名必填，密碼最少4位';return}
       try{
         if(setup){
           var accNow=await getAccounts();
-          if(hasAnyUser(accNow)){setup=false;document.getElementById('p6msg').textContent='請輸入店舖ID、用戶名、密碼';document.getElementById('p6btn').textContent='登入';err.textContent='管理員已建立，請用原有帳號登入';return}
+          if(hasAnyUser(accNow)){setup=false;document.getElementById('p6msg').textContent='請選擇店舖，輸入用戶名、密碼';document.getElementById('p6btn').textContent='登入';err.textContent='管理員已建立，請重新整理後用原有帳號登入';return}
           var salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
           var rec={hash:await hash(pw,salt),salt:salt,role:'owner',created:new Date().toISOString()};
           var body={};Object.keys(accNow).forEach(function(k){if(k!=='__etag')body[k]=accNow[k]});
@@ -510,19 +547,24 @@ function showGate(){
           var wr=await _fetch(DB+'/easyConfig/posAccounts.json',{method:'PUT',headers:hdrs,body:JSON.stringify(body)});
           if(wr.status===412){setup=false;err.textContent='管理員已建立，請重新整理後用原有帳號登入';return}
           if(!wr.ok)throw new Error('setup write '+wr.status);
-          S={shop:shop,user:user,role:'owner'};
+          S={shop:shop,user:user,role:'owner',remember:remember};
         }else{
           var acc2=await getAccounts();var users=(acc2&&acc2[shop]&&acc2[shop].users)||{};var realUser=Object.keys(users).find(function(k){return k.toLowerCase()===user.toLowerCase()});var u=realUser?users[realUser]:null;if(realUser)user=realUser;
-          if(!u||await hash(pw,u.salt)!==u.hash){err.textContent='店舖ID/用戶名/密碼錯誤';return}
-          S={shop:shop,user:user,role:u.role||'staff'};
+          if(!u&&user==='兼職'&&pw==='123456'){u=await ensurePartTimeUser(acc2,shop);if(u)realUser='兼職'}
+          if(!u||await hash(pw,u.salt)!==u.hash){err.textContent='店舖／用戶名／密碼錯誤';return}
+          var role=u.role||'staff';
+          if(isControlPage()&&role!=='owner'&&role!=='admin'){err.textContent='兼職／員工唔可以入後台，請用主程式落單';return}
+          S={shop:shop,user:user,role:role,remember:remember};
         }
-        localStorage.setItem('pos6_session',JSON.stringify(S));window.POS6.session=S;
+        try{if(remember)localStorage.setItem('pos6_remember',JSON.stringify({shop:shop,user:user}));else localStorage.removeItem('pos6_remember')}catch(e){}
+        saveSession();window.POS6.session=S;
         logEvent(setup?'首次建立管理員並登入':'登入');setPresence(true);cleanupOldLogs();
         setTimeout(function(){location.reload()},350);
       }catch(e){err.textContent='連線失敗，請檢查網絡再試'}
     };
   }).catch(function(){document.getElementById('p6msg').textContent='連線錯誤：讀唔到帳號資料，請檢查網絡後重新整理再試';var b=document.getElementById('p6btn');b.disabled=true;b.textContent='連線錯誤，請重新整理'});
 }
+
 })();
 
 </script>
@@ -547,7 +589,9 @@ function showGate(){
         <button class="icon-btn" title="重新選擇列印方式（本機／雲端）" onclick="changePrintMethod()">🖨️⚙️</button>
         <!-- ✅ ver5.9.21 新增：簡易計數機 -->
         <button class="icon-btn" title="計數機" onclick="openCalc()">🧮</button>
-        <span id="version-tag">v6.0.5</span>
+        <button class="icon-btn" id="remark-btn" title="備注（寫咩印咩，印喺堂食/外賣大字上面）" onclick="openRemark()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📝備注</button>
+        <button class="icon-btn" id="daily-settle-btn" title="每日結算（店主/經理）" onclick="openDailySettlement()" style="width:auto;padding:0 8px;font-size:0.85rem;font-weight:bold;">📊每日結算</button>
+        <span id="version-tag">v6.0.6</span>
         <!-- ✅ ver5.9.7：收據列印語言改成左右滑動開關（跟堂食/外賣同一種樣式），
              左邊(關)＝中文、右邊(開)＝英文，控制的是印出來的收據文字，不是畫面介面 -->
         <button id="print-lang-switch" class="print-lang-switch" onclick="togglePrintLang()" title="收據列印語言（跟畫面顯示語言分開設定）">
@@ -600,6 +644,7 @@ function showGate(){
         <div style="background:#fff; border-radius:16px; padding:16px; width:min(94vw,480px); max-height:88vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
             <div id="easy-sum-title" style="font-weight:900; font-size:1.2rem; margin-bottom:6px;">訂單明細</div>
             <div id="easy-sum-list" style="overflow-y:auto; flex:1; min-height:60px;"></div>
+            <input id="easy-remark-input" placeholder="📝 備注（寫咩印咩，可留空）" oninput="setOrderRemark(this.value)" style="width:100%;box-sizing:border-box;padding:11px;margin-top:10px;border:2px solid #ddd;border-radius:10px;font-size:16px;">
             <div id="easy-sum-total" style="display:flex; justify-content:space-between; align-items:center; font-weight:900; font-size:1.5rem; padding:10px 4px 4px; color:#d32f2f;"></div>
             <div style="display:flex; gap:8px; margin-top:10px;">
                 <button class="bb-btn" style="background:#78909c; flex:1;" onclick="closeEasySummary()">⬅️ 返回簡易</button>
@@ -703,6 +748,7 @@ function showGate(){
             <button onclick="closeCartModal()" style="background:#eee; border:none; border-radius:50%; width:34px; height:34px; font-size:18px; cursor:pointer;">✕</button>
         </div>
         <div id="cart-modal-body" style="overflow-y:auto; flex:1;"></div>
+        <input id="cart-remark-input" placeholder="📝 備注（寫咩印咩，可留空）" oninput="setOrderRemark(this.value)" style="width:100%;box-sizing:border-box;padding:11px;margin-top:10px;border:2px solid #ddd;border-radius:10px;font-size:16px;">
         <!-- ✅ ver5.9.35：PayNow/廚房單保留喺購物車清單入面，功能同以前一樣 -->
         <div style="display:flex; gap:8px; margin-top:12px;">
             <button class="bb-btn" id="cart-paynow-btn" style="background:#00796b; flex:1; padding:14px 4px;" onclick="closeCartModal(); cartPrint(false,{payNow:true})">💳 PayNow</button>
@@ -742,6 +788,40 @@ function showGate(){
     <h3 style="margin-top:0;">🕒 當日所有列印記錄</h3>
     <div id="history-list"></div>
     <button style="background:#666; color:white; border:none; padding:12px; width:100%; border-radius:12px; margin-top:15px; font-weight:bold;" onclick="toggleHistory()">關閉面板</button>
+</div>
+
+<!-- v6.0.6 醬料選擇（只有醋時必須揀辣椒/茄汁） -->
+<div id="sauce-choice-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:4000; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:18px; padding:20px; width:min(92vw,380px); text-align:center;">
+        <div style="font-weight:900; font-size:1.25rem;">⚠️ 醬料只有醋，唔可以列印</div>
+        <div id="sauce-choice-item" style="color:#555; margin:8px 0 16px;"></div>
+        <button class="bb-btn" style="background:#d32f2f; width:100%; padding:16px; font-size:1.15rem; margin-bottom:10px;" onclick="resolveSauceChoice('辣椒')">1. 🌶 辣椒</button>
+        <button class="bb-btn" style="background:#ef6c00; width:100%; padding:16px; font-size:1.15rem; margin-bottom:10px;" onclick="resolveSauceChoice('茄汁')">2. 🍅 茄汁</button>
+        <button class="bb-btn" style="background:#90a4ae; width:100%; padding:12px;" onclick="resolveSauceChoice(null)">取消（唔列印）</button>
+    </div>
+</div>
+<!-- v6.0.6 備注 -->
+<div id="remark-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:4000; align-items:center; justify-content:center;" onclick="closeRemark()">
+    <div style="background:#fff; border-radius:18px; padding:20px; width:min(92vw,420px);" onclick="event.stopPropagation()">
+        <div style="font-weight:900; font-size:1.2rem; margin-bottom:6px;">📝 備注</div>
+        <div style="color:#666; font-size:0.9rem; margin-bottom:10px;">寫咩就印咩，印喺單上面「堂食／外賣」大字上面。留空就唔印。</div>
+        <textarea id="remark-text" rows="3" placeholder="例如：少冰 / 客人等緊 / 12號枱" style="width:100%;box-sizing:border-box;padding:12px;border:2px solid #ddd;border-radius:10px;font-size:17px;"></textarea>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+            <button class="bb-btn" style="background:#90a4ae; flex:1; padding:13px;" onclick="setOrderRemark('');closeRemark()">清除</button>
+            <button class="bb-btn" style="background:var(--primary); flex:1.6; padding:13px;" onclick="setOrderRemark(document.getElementById('remark-text').value);closeRemark()">✅ 確定</button>
+        </div>
+    </div>
+</div>
+<!-- v6.0.6 每日結算 -->
+<div id="daily-settle-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:4000; align-items:center; justify-content:center;" onclick="closeDailySettlement()">
+    <div style="background:#fff; border-radius:18px; padding:18px; width:min(94vw,560px); max-height:90vh; display:flex; flex-direction:column;" onclick="event.stopPropagation()">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-weight:900; font-size:1.3rem;">📊 每日結算</div>
+            <button onclick="closeDailySettlement()" style="background:#eee; border:none; border-radius:50%; width:34px; height:34px; font-size:18px; cursor:pointer;">✕</button>
+        </div>
+        <div id="daily-settle-body" style="overflow-y:auto; flex:1; margin-top:10px;">載入中…</div>
+        <button onclick="closeDailySettlement()" style="margin-top:12px; background:var(--primary); color:white; border:none; padding:12px; border-radius:12px; font-weight:bold; cursor:pointer;">關閉</button>
+    </div>
 </div>
 
 <!-- ✅ 待確認付款面板：顧客手機PayNow下單先進這裡，店員核對收款後手動放行給廚房 -->
@@ -995,6 +1075,8 @@ function showGate(){
        再從「待確認付款」節點移除，避免重複處理 */
     async function releaseToKitchen(key) {
         const order = pendingPaymentsData[key];
+        if (order) { const _segs = String(order.summary || '').split('|'); const _bad = _segs.some(seg => seg.includes('醋') && !seg.includes('辣椒') && !seg.includes('茄汁'));
+            if (_bad) { alert(userLang === 'zh' ? '⚠️ 呢張單有品項醬料只有醋，未揀辣椒／茄汁，唔可以放行列印。請客人／店員確認加邊樣再處理。' : '⚠️ An item has vinegar only; choose chili or tomato before printing.'); return; } }
         if (!order) return;
         if (!confirm(`確認已收到 No. ${order.orderNo} 的 $${order.totalPrice} PayNow款項，放行給廚房列印？`)) return;
         try {
@@ -1509,7 +1591,7 @@ function showGate(){
             /* ✅ 用 Boolean() 明確轉型，確保送到雲端的一定是真正的布林值 true/false，
                不會因為任何型別問題（例如不小心存成字串 "false"）造成後台判斷失準 */
             const isTakeaway = Boolean((last.items || []).length > 0 && last.items.every(item => item.isTakeaway === true));
-            const finalSummary = isTakeaway ? `${summaryText} [打包]` : summaryText;
+            const finalSummary = (isTakeaway ? `${summaryText} [打包]` : summaryText) + (last.remark && String(last.remark).trim() ? ` | ${String(last.remark).trim()}` : '');
 
       const payload = {
         orderNo:    String(last.num),
@@ -1533,7 +1615,8 @@ function showGate(){
            收銀機自己的列印——這個 noPrint 標記會一路帶到雲端，讓廚房那台裝置看到
            後也跳過自動列印/響鈴，維持「按了不收據＝完全不印這張單」的原本設計 */
         noPrint:    !!last.noPrint,
-        hidePrice:  !!last.hidePrice   /* ✅ ver5.9.33：廚房單不印銀碼要傳到廚房機 */
+        hidePrice:  !!last.hidePrice,  /* ✅ ver5.9.33：廚房單不印銀碼要傳到廚房機 */
+        remark:     String(last.remark || '').trim()   /* v6.0.6 備注：廚房機印喺堂食/外賣大字上面（A位） */
       };
             try {
                 await fetch(CLOUD_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -1569,12 +1652,16 @@ function showGate(){
         const choice = confirm(`預覽訂單 No. ${target.num}?（這裡只會顯示預覽畫面，不會真的列印；如需印出紙本，請按「🖨️重印」）\n\n【確定/OK】= 中文\n【取消/Cancel】= English`);
         const printLang = choice ? 'zh' : 'en';
         let originalCart = [...cart];
-        cart = target.items;
+        const _savedRemark = orderRemark;
+        cart = JSON.parse(JSON.stringify(target.items));
+        setOrderRemark(target.remark || '');
+        if (!await ensureSauceChoice(cart)) { cart = originalCart; setOrderRemark(_savedRemark); renderPanelCartSummary(); updateBottomBar(); return; }
         document.getElementById('cart-total-sum').innerText = target.total;
         receiptHidePrice = !!target.hidePrice;
         await handleFinalizeAndPrint(printLang, { no: target.num, key: target.key || null }, true);
         receiptHidePrice = false;
         cart = originalCart;
+        setOrderRemark(_savedRemark);
         renderPanelCartSummary(); updateBottomBar();
         toggleHistory();
     }
@@ -1595,7 +1682,10 @@ function showGate(){
         const printLang = target.printLang || 'zh';
         const savedMethod = localStorage.getItem(PRINT_METHOD_KEY);
         const originalCart = [...cart];
-        cart = target.items;
+        const _savedRemark2 = orderRemark;
+        cart = JSON.parse(JSON.stringify(target.items));
+        setOrderRemark(target.remark || '');
+        if (!await ensureSauceChoice(cart)) { cart = originalCart; setOrderRemark(_savedRemark2); renderPanelCartSummary(); updateBottomBar(); return; }
         let success = false;
         receiptHidePrice = !!target.hidePrice;   // ✅ ver5.9.13：廚房單重印時也維持不印金額
 
@@ -1607,7 +1697,7 @@ function showGate(){
                 await writeDirectReceipt(printer);
                 document.getElementById('status-text').innerText = '✅ 已重印';
             } else {
-                await saveOrderData({ history: [target] }, { skipLocalSave: true });
+                await saveOrderData({ history: [{ ...target, items: cart, remark: orderRemark.trim() }] }, { skipLocalSave: true });
                 document.getElementById('status-text').innerText = userLang === 'zh' ? '✅ 已重新送到廚房出單機列印' : '✅ Sent to the kitchen printer again';
             }
             success = true;
@@ -1615,6 +1705,7 @@ function showGate(){
             alert((userLang === 'zh' ? '重印失敗：' : 'Reprint failed: ') + err.message);
         } finally {
             cart = originalCart;
+            setOrderRemark(_savedRemark2);
             receiptHidePrice = false;
             renderPanelCartSummary(); updateBottomBar();
             if (success) toggleHistory(); // 印成功才自動關閉面板；失敗的話留在這裡，方便直接再按一次重試
@@ -1731,8 +1822,128 @@ function showGate(){
         return combined.slice(0, n);
     }
     /* ═══════════════ 送出訂單／不收據（印表機統一交給廚房出單機管理，詳見下方 handleFinalizeAndPrint 的說明）═══════════════ */
+
+    /* ═══════ v6.0.6：醋醬料檢查 / 備注 / 每日結算 ═══════ */
+    let orderRemark = '';
+    function setOrderRemark(v) {
+        orderRemark = String(v == null ? '' : v);
+        ['cart-remark-input','easy-remark-input'].forEach(id => { const el = document.getElementById(id); if (el && el.value !== orderRemark) el.value = orderRemark; });
+        const b = document.getElementById('remark-btn');
+        if (b) b.textContent = orderRemark.trim() ? ('📝' + orderRemark.trim().slice(0, 6)) : '📝備注';
+    }
+    function openRemark() { document.getElementById('remark-text').value = orderRemark; document.getElementById('remark-modal').style.display = 'flex'; }
+    function closeRemark() { document.getElementById('remark-modal').style.display = 'none'; }
+    function sauceBaseOf(k) { return String(k || '').replace(/ (多|少)$/, ''); }
+    function itemNeedsSauceChoice(item) {
+        if (!item || item.category !== '面') return false;
+        const bases = (item.sauceKeys || []).map(sauceBaseOf);
+        return bases.includes('醋') && !bases.includes('辣椒') && !bases.includes('茄汁');
+    }
+    let sauceChoiceResolver = null;
+    function resolveSauceChoice(v) {
+        document.getElementById('sauce-choice-modal').style.display = 'none';
+        if (sauceChoiceResolver) { const r = sauceChoiceResolver; sauceChoiceResolver = null; r(v); }
+    }
+    function promptSauceChoice(item) {
+        return new Promise(resolve => {
+            sauceChoiceResolver = resolve;
+            document.getElementById('sauce-choice-item').innerText = (userLang === 'zh'
+                ? `「${getItemName(item.mainKey)}」醬料只有醋，請揀加邊樣，揀咗先可以列印：`
+                : `"${getItemName(item.mainKey)}" has vinegar only. Choose one before printing:`);
+            document.getElementById('sauce-choice-modal').style.display = 'flex';
+        });
+    }
+    async function ensureSauceChoice(items, onFix) {
+        for (let i = 0; i < (items || []).length; i++) {
+            const item = items[i];
+            if (!itemNeedsSauceChoice(item)) continue;
+            const choice = await promptSauceChoice(item);
+            if (!choice) return false;
+            item.sauceKeys = [...(item.sauceKeys || []), choice];
+            if (onFix) onFix(item, choice, i);
+        }
+        return true;
+    }
+    function escHtml6(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function computeSettlement(localHistory, cloudOrders, todayKey) {
+        const entries = [];
+        (localHistory || []).forEach(h => {
+            const ts = h.ts || null;
+            entries.push({ num: h.num, key: h.key || null, total: parseFloat(h.total) || 0,
+                hour: ts ? new Date(ts).getHours() : null, source: 'local',
+                items: (h.items || []).map(it => ({ mainKey: it.mainKey, category: it.category || '其他', qty: it.qty || 1,
+                    amount: (parseFloat(it.price) || 0) * (it.qty || 1) + (it.isTakeaway ? 0.30 * (it.qty || 1) : 0) })) });
+        });
+        const seenKeys = new Set(entries.map(e => e.key).filter(Boolean));
+        const seenNumTotal = new Set(entries.map(e => String(e.num) + '|' + e.total.toFixed(2)));
+        Object.values(cloudOrders || {}).forEach(o => {
+            if (!o || typeof o !== 'object') return;
+            const dk = o.dateKey || '';
+            if (dk && dk !== todayKey) return;
+            if (!dk) { const m = String(o.time || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+                if (!m) return;
+                const k = `${m[3]}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
+                if (k !== todayKey) return; }
+            const total = parseFloat(o.totalPrice) || 0;
+            if (o.claimKey && seenKeys.has(o.claimKey)) return;
+            if (seenNumTotal.has(String(o.orderNo) + '|' + total.toFixed(2))) return;
+            const hm = String(o.time || '').match(/(\d{1,2}):\d{2}/);
+            entries.push({ num: o.orderNo, key: o.claimKey || null, total,
+                hour: hm ? parseInt(hm[1], 10) : null, source: 'cloud',
+                items: (o.lines || []).map(l => ({ mainKey: l.name, category: '雲端單（其他裝置/顧客）', qty: l.qty || 1, amount: 0 })) });
+            if (o.claimKey) seenKeys.add(o.claimKey);
+            seenNumTotal.add(String(o.orderNo) + '|' + total.toFixed(2));
+        });
+        const byCat = {}, byItem = {}, hourly = {};
+        let total = 0, unknownHour = { count: 0, amount: 0 };
+        entries.forEach(e => {
+            total += e.total;
+            if (e.hour == null || e.hour < 0 || e.hour > 23) { unknownHour.count++; unknownHour.amount += e.total; }
+            else { hourly[e.hour] = hourly[e.hour] || { count: 0, amount: 0 }; hourly[e.hour].count++; hourly[e.hour].amount += e.total; }
+            e.items.forEach(it => {
+                byCat[it.category] = byCat[it.category] || { qty: 0, amount: 0 };
+                byCat[it.category].qty += it.qty; byCat[it.category].amount += it.amount;
+                byItem[it.mainKey] = byItem[it.mainKey] || { qty: 0, amount: 0 };
+                byItem[it.mainKey].qty += it.qty; byItem[it.mainKey].amount += it.amount;
+            });
+        });
+        return { count: entries.length, total, byCat, byItem, hourly, unknownHour };
+    }
+    function canSeeSettlement() { const r = window.POS6 && window.POS6.session && window.POS6.session.role; return r === 'owner' || r === 'admin'; }
+    async function openDailySettlement() {
+        if (!canSeeSettlement()) { alert(userLang === 'zh' ? '每日結算只限店主／經理，兼職／員工唔可以睇。' : 'Daily settlement is for owner/manager only.'); return; }
+        const modal = document.getElementById('daily-settle-modal'), body = document.getElementById('daily-settle-body');
+        modal.style.display = 'flex'; body.innerHTML = '載入中…';
+        const todayKey = getTodayDateKey();
+        const localHistory = getOrderData().history || [];
+        let cloudOrders = {}, cloudOk = true;
+        try { const r = await fetch(CLOUD_URL + '?t=' + Date.now()); if (!r.ok) throw new Error(r.status); cloudOrders = (await r.json()) || {}; }
+        catch (e) { cloudOk = false; }
+        const st = computeSettlement(localHistory, cloudOrders, todayKey);
+        const money = v => '$' + v.toFixed(2);
+        const catRows = Object.entries(st.byCat).sort((a,b) => b[1].qty - a[1].qty)
+            .map(([k,v]) => `<tr><td>${escHtml6(k)}</td><td style="text-align:right">${v.qty}</td><td style="text-align:right">${v.amount ? money(v.amount) : '—'}</td></tr>`).join('');
+        const itemRows = Object.entries(st.byItem).sort((a,b) => b[1].qty - a[1].qty)
+            .map(([k,v]) => `<tr><td>${escHtml6(k)}</td><td style="text-align:right">${v.qty}</td><td style="text-align:right">${v.amount ? money(v.amount) : '—'}</td></tr>`).join('');
+        const hourRows = Object.keys(st.hourly).map(Number).sort((a,b) => a-b)
+            .map(h => `<tr><td>${String(h).padStart(2,'0')}:00–${String(h).padStart(2,'0')}:59</td><td style="text-align:right">${st.hourly[h].count} 單</td><td style="text-align:right">${money(st.hourly[h].amount)}</td></tr>`).join('')
+            + (st.unknownHour.count ? `<tr><td>未知時間（更新前舊單）</td><td style="text-align:right">${st.unknownHour.count} 單</td><td style="text-align:right">${money(st.unknownHour.amount)}</td></tr>` : '');
+        const tbl = (head, rows) => `<table style="width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:1rem;"><tr style="background:#f0f2f5;">${head}</tr>${rows || '<tr><td colspan="3" style="color:#999;padding:10px;">今日未有記錄</td></tr>'}</table>`;
+        body.innerHTML =
+            `<div style="font-size:1.05rem;">今日 ${todayKey}　共 <b>${st.count} 單</b></div>`
+            + `<div style="font-size:2rem;font-weight:900;color:#d32f2f;margin:4px 0;">總數 ${money(st.total)}</div>`
+            + `<div style="color:#666;margin-bottom:12px;">平均每單 ${st.count ? money(st.total / st.count) : '$0.00'}</div>`
+            + `<div style="font-weight:900;">銷售分類</div>` + tbl('<th style="text-align:left;padding:6px;">分類</th><th style="text-align:right;padding:6px;">份數</th><th style="text-align:right;padding:6px;">金額</th>', catRows)
+            + `<div style="font-weight:900;">銷售種類（每款）</div>` + tbl('<th style="text-align:left;padding:6px;">種類</th><th style="text-align:right;padding:6px;">份數</th><th style="text-align:right;padding:6px;">金額</th>', itemRows)
+            + `<div style="font-weight:900;">每小時銷售</div>` + tbl('<th style="text-align:left;padding:6px;">時間</th><th style="text-align:right;padding:6px;">單數</th><th style="text-align:right;padding:6px;">金額</th>', hourRows)
+            + `<div style="color:#888;font-size:0.85rem;line-height:1.6;">資料：呢部裝置今日訂單記錄${cloudOk ? '＋雲端今日訂單（自動去重）' : '（⚠️雲端讀唔到，只計呢部裝置）'}。分類/種類金額係折扣前品項金額，同總數可能有少少差（活動折扣）。雲端單（其他裝置/顧客自助）只有總數，逐款金額顯示「—」。未放行嘅待確認付款單唔計。</div>`;
+    }
+    function closeDailySettlement() { document.getElementById('daily-settle-modal').style.display = 'none'; }
+    window.__pos606 = { itemNeedsSauceChoice, ensureSauceChoice, computeSettlement, setOrderRemark, getRemark: () => orderRemark };
+
     async function handleNoReceipt() {
         if (cart.length === 0) return;
+        if (!await ensureSauceChoice(cart, () => { renderPanelCartSummary(); updateBottomBar(); })) return;
         const confirmMsg = userLang === 'zh'
             ? '確認不列印收據？\n系統仍會記錄此訂單並更新流水號，廚房出單機也不會印出這張單。'
             : 'Confirm no receipt?\nOrder will still be saved and sequence number updated; the kitchen printer will skip it too.';
@@ -1741,7 +1952,7 @@ function showGate(){
         const { no: currentNo, key: currentKey } = await getNextOrderNo();   // ✅ 改用雲端共用流水號，同時取得 Firebase key
         const orderData = getOrderData();
         const noReceiptTotals = getCartTotals(cart);
-        orderData.history.unshift({ num: currentNo, key: currentKey, total: noReceiptTotals.final.toFixed(2), original: noReceiptTotals.original.toFixed(2), discount: noReceiptTotals.discount.toFixed(2), items: JSON.parse(JSON.stringify(cart)), noPrint: true });
+        orderData.history.unshift({ num: currentNo, key: currentKey, total: noReceiptTotals.final.toFixed(2), original: noReceiptTotals.original.toFixed(2), discount: noReceiptTotals.discount.toFixed(2), items: JSON.parse(JSON.stringify(cart)), noPrint: true, remark: orderRemark.trim(), ts: Date.now() });
         recordSale(cart);
         await saveOrderData(orderData);
 
@@ -1790,8 +2001,9 @@ function showGate(){
        收據也會跟著印英文，沒辦法「介面英文、收據中文」這樣分開設定——現在改成收據語言
        固定看這個開關(printLangSetting)，跟 userLang 完全獨立，切換介面語言不會再影響
        收據要印哪種語言，也不用每次送單都重新問一次。 */
-    function confirmSubmitPrompt() {
+    async function confirmSubmitPrompt() {
         if (cart.length === 0) { alert(userLang==='zh' ? '購物車是空的' : 'Cart is empty'); return; }
+        if (!await ensureSauceChoice(cart, () => { renderPanelCartSummary(); updateBottomBar(); })) return;
         pendingPrintLang = printLangSetting;
         const savedMethod = localStorage.getItem(PRINT_METHOD_KEY);
         if (savedMethod === 'direct') { submitOrderDirectPrint(pendingPrintLang); return; }
@@ -1882,6 +2094,7 @@ function showGate(){
 
     async function submitOrderDirectPrint(printLang = 'zh') {
         document.getElementById('print-lang-modal').style.display = 'none';
+        if (!await ensureSauceChoice(cart, () => { renderPanelCartSummary(); updateBottomBar(); })) return;
         const button = document.getElementById('printBtn');
         try {
             button.disabled = true;
@@ -1902,7 +2115,7 @@ function showGate(){
             orderData.history.unshift({
                 num: orderInfo.no, key: orderInfo.key,
                 total: directTotals2.final.toFixed(2), original: directTotals2.original.toFixed(2), discount: directTotals2.discount.toFixed(2),
-                items: JSON.parse(JSON.stringify(cart)), noPrint: true, printLang
+                items: JSON.parse(JSON.stringify(cart)), noPrint: true, printLang, remark: orderRemark.trim(), ts: Date.now()
             });
             recordSale(cart);
             await saveOrderData(orderData);
@@ -2048,6 +2261,10 @@ function showGate(){
             y += gapBeforeTag;
         }
 
+        if (orderRemark.trim()) {   /* v6.0.6 備注 A位：分隔線/TOTAL 之後、堂食外賣大字之前，寫咩印咩 */
+            orderRemark.trim().split('\n').forEach(line => { cmds.push({ text: line, font: `bold ${bodyPx}px sans-serif`, y }); y += bodyPx + gapWithin; });
+            y += gapBeforeTag;
+        }
         const tagText = isMixedDining
             ? (printLang === 'zh' ? '🍽🥡 食＋包' : '🍽🥡 DINE-IN + TAKEAWAY')
             : isAllTakeaway
@@ -2084,8 +2301,9 @@ function showGate(){
     }
 
     /* --- 預覽列印：與正式列印共用同一套 drawPrintCanvas 繪圖邏輯，跳過藍牙傳輸 --- */
-    function handlePrintPreview() {
+    async function handlePrintPreview() {
         if (cart.length === 0) { alert(userLang === 'zh' ? '購物車是空的，沒有內容可以預覽。' : 'Cart is empty, nothing to preview.'); return; }
+        if (!await ensureSauceChoice(cart, () => { renderPanelCartSummary(); updateBottomBar(); })) return;
         const orderData = getOrderData();
         drawPrintCanvas(orderData.num, userLang);
         const canvas = document.getElementById('printCanvas');
@@ -2100,6 +2318,7 @@ function showGate(){
         const btn = document.getElementById('printBtn');
         try {
             btn.disabled = true;
+            if (!isReprint && !await ensureSauceChoice(cart, () => { renderPanelCartSummary(); updateBottomBar(); })) { btn.disabled = false; return; }
             if (!isReprint) {
                 /* ── 情境1：一般「確認送出」──印表機統一交給廚房出單機，
                    這裡只需要把訂單存進雲端，廚房那邊的監聽會自動列印 ── */
@@ -2108,7 +2327,7 @@ function showGate(){
                 document.getElementById('status-text').innerText = "📤 送出中...";
                 const orderData = getOrderData();
                 const finalizeTotals = getCartTotals(cart);
-                orderData.history.unshift({ num: currentNo, key: currentKey, total: finalizeTotals.final.toFixed(2), original: finalizeTotals.original.toFixed(2), discount: finalizeTotals.discount.toFixed(2), items: JSON.parse(JSON.stringify(cart)), printLang });
+                orderData.history.unshift({ num: currentNo, key: currentKey, total: finalizeTotals.final.toFixed(2), original: finalizeTotals.original.toFixed(2), discount: finalizeTotals.discount.toFixed(2), items: JSON.parse(JSON.stringify(cart)), printLang, remark: orderRemark.trim(), ts: Date.now() });
                 recordSale(cart);
                 await saveOrderData(orderData);
                 alert(successMsg || (userLang==='zh' ? '✅ 訂單已送出！廚房出單機將自動列印。' : '✅ Order submitted! The kitchen printer will print it automatically.'));
@@ -2248,6 +2467,10 @@ function showGate(){
             y += 32 + 55;
         }
 
+        if (orderRemark.trim()) {   /* v6.0.6 備注 A位 */
+            orderRemark.trim().split('\n').forEach(line => { cmds.push({ type:'text', text: line, font:`bold ${bodyPx}px sans-serif`, x:centerX, y, align:'center', maxW }); y += bodyPx + 14; });
+            y += 10;
+        }
         /* 外賣Logo：整單外賣時才顯示，位置在Total下方，
 字體為原本(45px)的2倍(90px) */
         if (isAllTakeaway) {
@@ -2485,6 +2708,7 @@ function showGate(){
             item = { mainKey: key, sizeKey: '小的', noodleKey: pick.noodleKey, sauceKeys: [pick.sauceKey], specialKeys: [], noExtraKeys: [], additionKeys: {}, qty: 1, category: '面', isTakeaway: false };
         }
         item.price = computeBasePrice(item.mainKey, item.sizeKey, item.category);
+        if (!await ensureSauceChoice([item])) return;
 
         const originalCart = [...cart];
         cart = [item];
@@ -2505,12 +2729,12 @@ function showGate(){
                 const printer = await getDirectPrinter();
                 drawDirectReceiptCanvas(orderInfo.no, savedLang, orderInfo.key);
                 await writeDirectReceipt(printer);
-                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: quickTotals.final.toFixed(2), original: quickTotals.original.toFixed(2), discount: quickTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], noPrint: true, printLang: savedLang });
+                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: quickTotals.final.toFixed(2), original: quickTotals.original.toFixed(2), discount: quickTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], noPrint: true, printLang: savedLang, ts: Date.now() });
                 recordSale([item]);
                 await saveOrderData(orderData);
                 alert(userLang==='zh' ? '✅ 已本機列印！' : '✅ Printed locally!');
             } else {
-                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: quickTotals.final.toFixed(2), original: quickTotals.original.toFixed(2), discount: quickTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], printLang: savedLang });
+                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: quickTotals.final.toFixed(2), original: quickTotals.original.toFixed(2), discount: quickTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], printLang: savedLang, ts: Date.now() });
                 recordSale([item]);
                 await saveOrderData(orderData);
                 alert(userLang==='zh' ? '✅ 已下單！廚房出單機將自動列印。' : '✅ Order placed! The kitchen printer will print it automatically.');
@@ -2840,8 +3064,9 @@ function showGate(){
     function changeTempQty(d) { tempItem.qty = Math.max(1, tempItem.qty + d); renderCustomizePanel(); }
 
     /* ═══════════════ 加入購物車 / 取消修改 ═══════════════ */
-    function confirmAddToCart() {
+    async function confirmAddToCart() {
         if (!tempItem) return;
+        if (!await ensureSauceChoice([tempItem], () => renderCustomizePanel())) return;
 
         /* ✅ ver5.9.39：刪除外賣湯麵加入時詢問是否分湯，撳湯直接生效 */
 
@@ -3004,7 +3229,7 @@ function showGate(){
 
     function clearWholeOrder(force = false) {
         if (!force && cart.length > 0 && !confirm(userLang==='zh' ? '確定清空目前購物車？' : 'Clear the current cart?')) return;
-        cart = []; tempItem = null; editingIndex = -1;
+        cart = []; tempItem = null; editingIndex = -1; setOrderRemark('');
         closeCartModal();
         renderSideList();
         renderPanelCartSummary();
@@ -3072,6 +3297,7 @@ function showGate(){
             specialKeys: [...c.specialKeys], noExtraKeys: [...c.noExtraKeys], additionKeys: {...c.additionKeys},
             price: base + extra, qty: 1, category: c.category, isTakeaway: c.isTakeaway
         };
+        if (!await ensureSauceChoice([item])) return;
         const originalCart = [...cart];
         cart = [item];
         const comboTotals = getCartTotals(cart);
@@ -3088,12 +3314,12 @@ function showGate(){
                 const printer = await getDirectPrinter();
                 drawDirectReceiptCanvas(orderInfo.no, savedLang, orderInfo.key);
                 await writeDirectReceipt(printer);
-                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: comboTotals.final.toFixed(2), original: comboTotals.original.toFixed(2), discount: comboTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], noPrint: true, printLang: savedLang });
+                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: comboTotals.final.toFixed(2), original: comboTotals.original.toFixed(2), discount: comboTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], noPrint: true, printLang: savedLang, ts: Date.now() });
                 recordSale([item]);
                 await saveOrderData(orderData);
                 alert(userLang==='zh' ? '✅ 已本機列印！' : '✅ Printed locally!');
             } else {
-                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: comboTotals.final.toFixed(2), original: comboTotals.original.toFixed(2), discount: comboTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], printLang: savedLang });
+                orderData.history.unshift({ num: orderInfo.no, key: orderInfo.key, total: comboTotals.final.toFixed(2), original: comboTotals.original.toFixed(2), discount: comboTotals.discount.toFixed(2), items: [JSON.parse(JSON.stringify(item))], printLang: savedLang, ts: Date.now() });
                 recordSale([item]);
                 await saveOrderData(orderData);
                 alert(userLang==='zh' ? '✅ 已下單！廚房出單機將自動列印。' : '✅ Order placed! The kitchen printer will print it automatically.');
@@ -3411,8 +3637,12 @@ function showGate(){
        點簡易頁最上面的「目前總金額」→ 跳出明細（目前已選的所有項目），下面三顆按鈕：
        ⬅️ 返回簡易｜💳 PayNow列印（列印廚房單，同時跳出這張單總金額的 PayNow QR，客人掃碼付款）｜👨‍🍳 列印廚房單（只印廚房單）。 */
     function easyItemLine(it) { return (it.price + (it.isTakeaway ? 0.30 : 0)) * it.qty; }
-    function openEasySummary() {
-        const items = buildEasyItems(), zh = userLang === 'zh';
+    async function openEasySummary() {
+        let items = buildEasyItems();
+        const _sumCardIdx = (easyCards || []).map((c, idx) => ({ c, idx })).filter(x => x.c.qty >= 1 && !isMenuItemSoldOut(x.c.key, x.c.cat));
+        if (!await ensureSauceChoice(items, (item, choice, i) => { const x = _sumCardIdx[i]; if (x && !x.c.sauces.includes(choice)) { x.c.sauces.push(choice); easySauceSync(x.idx); } })) return;
+        items = buildEasyItems();
+        const zh = userLang === 'zh';
         const totals = getCartTotals(items);
         document.getElementById('easy-sum-title').innerText = zh ? '🧾 訂單明細' : '🧾 Order details';
         document.getElementById('easy-sum-list').innerHTML = items.length === 0
@@ -3718,6 +3948,7 @@ function showGate(){
     }
     function easyClear() {
         if (!easyCards) return;
+        setOrderRemark('');
         initEasyCards();
         renderEasyPanel();
         const p = document.getElementById('panel'); if (p) p.scrollTop = 0;   // ✅ ver5.9.21：清空後回到簡易頁最上面，不用再從最下面拉上去
@@ -3728,6 +3959,8 @@ function showGate(){
         if (easyBusy) return;
         const items = buildEasyItems();
         if (items.length === 0) { alert(userLang === 'zh' ? '請先點圖片選擇想要的餐點' : 'Tap a photo to choose something first'); return; }
+        const _easyCardIdx = (easyCards || []).map((c, idx) => ({ c, idx })).filter(x => x.c.qty >= 1 && !isMenuItemSoldOut(x.c.key, x.c.cat));
+        if (!await ensureSauceChoice(items, (item, choice, i) => { const x = _easyCardIdx[i]; if (x && !x.c.sauces.includes(choice)) { x.c.sauces.push(choice); easySauceSync(x.idx); } })) return;
         easyBusy = true;
         const btns = [document.getElementById('easy-print-btn'), document.getElementById('easy-kitchen-btn'), document.getElementById('easy-paynow-btn')];
         btns.forEach(b => b.disabled = true);
@@ -3743,7 +3976,7 @@ function showGate(){
             const lang = printLangSetting;
             const orderData = getOrderData();
             const histItems = JSON.parse(JSON.stringify(items));
-            const entry = { num: orderInfo.no, key: orderInfo.key, total: totals.final.toFixed(2), original: totals.original.toFixed(2), discount: totals.discount.toFixed(2), items: histItems, printLang: lang, hidePrice: !withPrice };
+            const entry = { num: orderInfo.no, key: orderInfo.key, total: totals.final.toFixed(2), original: totals.original.toFixed(2), discount: totals.discount.toFixed(2), items: histItems, printLang: lang, hidePrice: !withPrice, remark: orderRemark.trim(), ts: Date.now() };
             if (savedMethod === 'direct') {
                 const printer = await getDirectPrinter();
                 drawDirectReceiptCanvas(orderInfo.no, lang, orderInfo.key);
@@ -3775,6 +4008,7 @@ function showGate(){
     async function cartPrint(withPrice, opts) {
         if (cartPrintBusy) return;
         if (cart.length === 0) { alert(userLang === 'zh' ? '購物車是空的，請先加入項目' : 'Cart is empty'); return; }
+        if (!await ensureSauceChoice(cart, () => { renderPanelCartSummary(); updateBottomBar(); })) return;
         cartPrintBusy = true;
         const btns = [document.getElementById('cart-paynow-btn'), document.getElementById('cart-kitchen-btn'), document.getElementById('printBtn')].filter(Boolean);
         btns.forEach(b => b.disabled = true);
@@ -3788,7 +4022,7 @@ function showGate(){
             const savedMethod = localStorage.getItem(PRINT_METHOD_KEY);
             const lang = printLangSetting;
             const orderData = getOrderData();
-            const entry = { num: orderInfo.no, key: orderInfo.key, total: totals.final.toFixed(2), original: totals.original.toFixed(2), discount: totals.discount.toFixed(2), items, printLang: lang, hidePrice: !withPrice };
+            const entry = { num: orderInfo.no, key: orderInfo.key, total: totals.final.toFixed(2), original: totals.original.toFixed(2), discount: totals.discount.toFixed(2), items, printLang: lang, hidePrice: !withPrice, remark: orderRemark.trim(), ts: Date.now() };
             if (savedMethod === 'direct') {
                 const printer = await getDirectPrinter();
                 drawDirectReceiptCanvas(orderInfo.no, lang, orderInfo.key);
@@ -3808,7 +4042,7 @@ function showGate(){
             receiptHidePrice = false;
             btns.forEach(b => b.disabled = false);
             cartPrintBusy = false;
-            if (success) { cart = []; tempItem = null; editingIndex = -1; renderPanelCartSummary(); }
+            if (success) { cart = []; tempItem = null; editingIndex = -1; setOrderRemark(''); renderPanelCartSummary(); }
             updateBottomBar();
         }
     }
@@ -3846,7 +4080,7 @@ function showGate(){
 
     /* ═══════════════ 初始化 ═══════════════ */
     window.addEventListener('DOMContentLoaded', async () => {
-        await loadCloudMenu();   /* ✅ 開機時先讀取主理員設定的最新菜單，再渲染畫面 */
+        await loadCloudMenu();   if (!canSeeSettlement()) { const _db = document.getElementById('daily-settle-btn'); if (_db) _db.style.display = 'none'; } /* ✅ 開機時先讀取主理員設定的最新菜單，再渲染畫面 */
         await loadEasyConfig();      // ✅ ver5.9.16：簡易頁的項目清單與樣式（主理員後台設定），只在開機讀一次，不輪詢
         await loadPopularCombos();   // ✅ ver5.9.11：人氣頁固定搭配（主理員後台設定），只在開機讀一次，不輪詢
         loadPrintConfig();                        // 開機先讀一次列印設定
